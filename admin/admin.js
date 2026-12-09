@@ -267,6 +267,16 @@
     finally { btn.disabled = false; btn.textContent = "Download CSV"; }
   });
 
+  /* ---------- bulk labels ---------- */
+  $("#labelsBtn").addEventListener("click", async () => {
+    const list = state.orders.filter((o) => o.rank === 6).sort((a, b) => (a.first < b.first ? -1 : 1));
+    if (!list.length) { toast("No confirmed orders waiting to ship."); return; }
+    if (!confirm("Download labels for " + list.length + " confirmed order" + (list.length === 1 ? "" : "s") + " (oldest first)?")) return;
+    const b = $("#labelsBtn"); b.disabled = true; const t = b.textContent; b.textContent = "Preparing…";
+    try { await OOLabel.download(list, "labels-" + new Date().toISOString().slice(0, 10)); toast(list.length + " labels downloaded"); } catch (err) { toast(err.message || "Could not create labels"); }
+    b.disabled = false; b.textContent = t;
+  });
+
   /* ---------- order drawer ---------- */
   function openDrawer(id) { state.sel = id; $("#drawerWrap").hidden = false; document.body.style.overflow = "hidden"; renderDrawer(); }
   function closeDrawer() { state.sel = null; $("#drawerWrap").hidden = true; document.body.style.overflow = ""; }
@@ -318,6 +328,9 @@
       ${o.rank >= 6 && o.rank <= 8 ? `<div class="d-sec"><h3>Shipping details <small class="muted">(customer sees this in My orders)</small></h3>
         <div class="note-add" style="flex-wrap:wrap"><input type="text" id="trkCourier" maxlength="40" placeholder="Courier (e.g. India Post)" value="${esc(o.courier || "")}">
         <input type="text" id="trkId" maxlength="200" placeholder="Tracking ID or link (https://…)" value="${esc(o.tracking || "")}"><button class="btn dark" id="trkSave">Save</button></div></div>` : ""}
+      ${o.rank >= 4 ? `<div class="d-sec"><h3>Shipping label</h3>
+        <div class="d-actions"><button class="btn primary" id="lblDl">🏷 Download label (PDF)</button><button class="btn sm" id="lblFrom">Return address</button></div>
+        <p class="hint" style="margin:6px 0 0">4 x 6 inch label with the address, PIN, phone, COD amount and QR. Print it and stick it on the parcel.</p></div>` : ""}
       <div class="d-sec"><h3>Danger zone</h3><button class="btn danger" id="delOrder">🗑 Delete this order permanently</button>
         <p class="hint" style="margin:6px 0 0">Removes the row from your Google Sheet. Use it for test or duplicate orders. Revenue totals update.</p></div>
       <div class="d-sec"><h3>Follow-up notes</h3>
@@ -339,6 +352,16 @@
         if (d.ok) { o.status = d.status; o.rank = d.rank; o.updated = new Date().toISOString(); render(); toast(d.emailed ? "Order updated · customer emailed ✓" : "Order updated"); loadStats(); }
         else { toast(d.error || "Could not update"); st.disabled = false; }
       } catch (err) { toast(err.message); st.disabled = false; }
+      return;
+    }
+    if (e.target.closest("#lblDl")) {
+      const b = e.target.closest("#lblDl"); b.disabled = true;
+      try { await OOLabel.download([o], "label-" + o.id); toast("Label downloaded"); } catch (err) { toast(err.message || "Could not create the label"); }
+      b.disabled = false; return;
+    }
+    if (e.target.closest("#lblFrom")) {
+      const v = prompt("Return address printed on every label (your name or shop, address, city, pincode):", OOLabel.fromAddress());
+      if (v !== null && v.trim()) { OOLabel.setFromAddress(v); toast("Return address saved on this device"); }
       return;
     }
     if (e.target.closest("#delOrder")) {
