@@ -432,7 +432,8 @@
       } catch (e) { /* ignore */ }
     }
   }
-
+  const MIN_ORDER = typeof STORE_CONFIG.minOrder === "number" ? STORE_CONFIG.minOrder : 499;
+  const belowMin = () => MIN_ORDER > 0 && cartSubtotal() > 0 && cartSubtotal() < MIN_ORDER;
   function renderCart() {
     const lines = cartLines();
     $("#cartCount").textContent = cartCountTotal();
@@ -453,7 +454,9 @@
     $("#giftRow").hidden = !t.giftTier;
     if (t.giftTier) $("#giftRow").innerHTML = "🎁 <b>Free gift:</b> " + esc(giftSummary(t.giftTier)) + " (picked at random when you order)";
     $("#cartTotal").textContent = inr(t.total);
-    $("#checkoutBtn").disabled = lines.length === 0;
+        const mn = $("#minNote"), short = MIN_ORDER > 0 && t.subtotal > 0 && t.subtotal < MIN_ORDER;
+    if (mn) { mn.hidden = !short; if (short) mn.innerHTML = `Minimum order is <b>${inr(MIN_ORDER)}</b>. Add <b>${inr(MIN_ORDER - t.subtotal)}</b> more to continue.`; }
+    $("#checkoutBtn").disabled = lines.length === 0 || short;
     renderProgress(t);
     renderRecs(t);
 
@@ -759,6 +762,7 @@
     proceedOrder(form);
   }
   function proceedOrder(form) {
+         if (belowMin()) { toast("Minimum order is " + inr(MIN_ORDER) + ". Please add more items."); return; }
     const orderId = ensureOrderId(), data = getFormData(form), method = data.payMethod === "COD" ? "COD" : "UPI";
     if (method === "UPI") {
       if (!STORE_CONFIG.upiId) { toast("UPI is not available right now. Please choose Cash on Delivery."); return; }
@@ -940,6 +944,7 @@
     $("#checkoutBtn").addEventListener("click", () => {
       pruneCart();
       if (cartLines().length === 0) return;
+             if (belowMin()) { toast("Minimum order is " + inr(MIN_ORDER) + ". Please add more items."); return; }
       const go = () => {
         renderCheckoutSummary();
         ensureOrderId();
