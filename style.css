@@ -656,3 +656,6 @@ body.acct-on .wish-text { display: block; }
 .sv-act { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
 .sv-act .btn { flex: 1; padding: 9px 10px; font-size: .85rem; }
 .thanks { text-align: center; }
+.min-note { margin: 0 0 10px; padding: 8px 12px; background: #fff3c4; border: 2px solid var(--ink); border-radius: var(--radius); font-size: .86rem; }
+.min-note[hidden] { display: none; }
+#checkoutBtn:disabled { opacity: .5; cursor: not-allowed; }
