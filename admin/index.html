@@ -5,11 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1">
   <meta name="robots" content="noindex, nofollow, noarchive">
   <title>OtakuOriginals Admin</title>
-  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="../favicon.ico?v=2" sizes="any">
+  <link rel="icon" href="../assets/favicon.svg?v=2" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="admin.css?v=6">
+  <link rel="stylesheet" href="admin.css?v=7">
 </head>
 <body>
 
@@ -114,6 +115,7 @@
         <section id="vProducts" hidden>
           <div class="toolbar">
             <p class="muted">Products shown on your store. Adding your first product here replaces the sample product.</p>
+            <button class="btn" id="publishSeoBtn" title="Rebuild your Google pages right now">🚀 Publish SEO pages</button>
             <button class="btn primary" id="addProductBtn">＋ Add product</button>
           </div>
           <div id="productList" class="rows card"></div>
@@ -162,6 +164,25 @@
       <label>Description
         <textarea name="description" rows="3" maxlength="600" placeholder="What makes it special? Size, material, etc."></textarea>
       </label>
+      <details class="seo-box">
+        <summary>🔍 Google search (SEO) &mdash; optional, the SEO agent fills these if left empty</summary>
+        <label>Main search keyword
+          <input type="text" name="seoKeyword" maxlength="80" placeholder="e.g. anime action figure india">
+        </label>
+        <label>Google title <small class="muted" id="seoTitleN">0/60</small>
+          <input type="text" name="seoTitle" maxlength="70" placeholder="Shown as the blue link in Google">
+        </label>
+        <label>Google description <small class="muted" id="seoDescN">0/155</small>
+          <textarea name="seoDescription" rows="2" maxlength="170" placeholder="The grey text under the title in Google"></textarea>
+        </label>
+        <label>Text on the product page (after your description)
+          <textarea name="seoText" rows="3" maxlength="900" placeholder="A few honest sentences with your keyword"></textarea>
+        </label>
+        <label>Page link
+          <input type="text" name="slug" maxlength="70" placeholder="e.g. chibi-ninja-poster-a3">
+          <small class="muted">Page address: otakuoriginals.shop/products/<b id="slugShow">…</b>/ &mdash; changing it later breaks old links.</small>
+        </label>
+      </details>
 
       <div class="photos">
         <span class="lbl">Photos (up to 5, the first is the main photo)</span>
@@ -199,6 +220,91 @@
 
       <label>Title * <small class="muted">(what customers see)</small>
         <input type="text" name="title" maxlength="60" placeholder="e.g. Festive Sale or Rahul special" required>
+      </label>
+
+      <div class="two">
+        <label>Discount type
+          <select name="type"><option value="percent">Percent off (%)</option><option value="flat">Flat amount off (₹)</option></select>
+        </label>
+        <label>Value *
+          <input type="number" name="value" min="1" step="1" inputmode="numeric" required>
+        </label>
+      </div>
+
+      <label>Minimum order (₹) <small class="muted">(optional, 0 = none)</small>
+        <input type="number" name="min" min="0" step="1" inputmode="numeric" placeholder="0">
+      </label>
+
+      <div class="seg">
+        <span class="lbl">Who gets it?</span>
+        <label class="radio"><input type="radio" name="mode" value="auto" checked> <span><b>Everyone, automatically</b><small>Applied in every cart. No code needed.</small></span></label>
+        <label class="radio"><input type="radio" name="mode" value="code"> <span><b>Only with a code (voucher)</b><small>For creators, giveaways or special customers.</small></span></label>
+      </div>
+
+      <div id="codeFields" hidden>
+        <div class="two">
+          <label>Code *
+            <span class="sel-row"><input type="text" name="code" maxlength="20" autocapitalize="characters" spellcheck="false" placeholder="e.g. RAHUL10">
+              <button type="button" class="btn sm" id="genCode">Generate</button></span>
+          </label>
+          <label>Usage limit <small class="muted">(0 = unlimited)</small>
+            <input type="number" name="maxUses" min="0" step="1" inputmode="numeric" placeholder="0">
+          </label>
+        </div>
+      </div>
+
+      <div class="seg">
+        <span class="lbl">How long does it run?</span>
+        <label class="radio"><input type="radio" name="dur" value="life" checked> <span><b>Lifetime</b><small>Runs until you pause or delete it.</small></span></label>
+        <label class="radio"><input type="radio" name="dur" value="range"> <span><b>Certain period</b><small>Pick the dates.</small></span></label>
+      </div>
+      <div class="two" id="dateFields" hidden>
+        <label>Start date <input type="date" name="start"></label>
+        <label>End date (included) <input type="date" name="end"></label>
+      </div>
+
+      <label class="check show-main"><input type="checkbox" name="showOnSite"> <span><b>Show on the main page</b><small>Lists this offer in the Offers section of your store. Leave unticked to keep a code private.</small></span></label>
+
+      <label>Short description <small class="muted">(optional, shown on the main page)</small>
+        <input type="text" name="description" maxlength="200" placeholder="e.g. Thanks for supporting us!">
+      </label>
+
+      <div class="checks"><label class="check"><input type="checkbox" name="active" checked> Active</label></div>
+
+      <p class="err" id="discountErr" role="alert"></p>
+      <div class="modal-foot">
+        <button type="button" class="btn ghost" id="discountCancel">Cancel</button>
+        <button type="submit" class="btn primary" id="discountSave">Save discount</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- ============ EXPORT ============ -->
+  <div class="modal" id="exportModal" hidden>
+    <div class="modal-card" style="max-width:420px">
+      <div class="modal-head"><h2>Export orders</h2><button type="button" class="x" id="exportClose" aria-label="Close">✕</button></div>
+      <p class="muted" style="margin:0 0 12px">Downloads a spreadsheet file (CSV) with name, phone, address, items, amounts, payment and tracking. Opens in Excel and Google Sheets.</p>
+      <label>Which orders?
+        <select id="exportWhich"></select>
+      </label>
+      <label>Date range
+        <select id="exportRange"><option value="all">All time</option><option value="today">Today</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="month">This month</option></select>
+      </label>
+      <p class="err" id="exportErr" role="alert"></p>
+      <div class="modal-foot"><button type="button" class="btn ghost" id="exportCancel">Cancel</button><button type="button" class="btn primary" id="exportGo">Download CSV</button></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="../products.js"></script>
+  <script src="../settings.js"></script>
+  <script src="../qr.js"></script>
+  <script src="label.js?v=1"></script>
+  <script src="admin.js?v=8"></script>
+</body>
+</html>
+"e.g. Festive Sale or Rahul special" required>
       </label>
 
       <div class="two">
