@@ -16,6 +16,7 @@ const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&":
 const slugify = (p) => String(p.name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 70) + "-" + p.id;
 const inr = (n) => "₹" + Number(n).toLocaleString("en-IN");
 
+let SEO = {}; try { SEO = JSON.parse(read("data/seo-keywords.json")).products || {}; } catch (e) { SEO = {}; }
 function loadLocalConfig() {
   const ctx = { STORE_CONFIG: {}, window: {} };
   vm.createContext(ctx);
@@ -37,9 +38,18 @@ async function getProducts(local) {
   return local.products;
 }
 
+const MAN = "images/products/manifest.json";
+let manifest = {}; try { manifest = JSON.parse(read(MAN)); } catch (e) { manifest = {}; }
+const usedFiles = new Set();
 async function saveImage(url, base) {
   if (!/^https?:/i.test(url)) return url.replace(/^\.?\//, "/");          // already a file on this site
   try {
+    const have = manifest[url];                                          // same photo as last time: just (re)name it, no download
+    if (have && fs.existsSync(path.join(ROOT, have))) {
+      const want = "images/products/" + base + path.extname(have);
+      if (want !== have) { fs.renameSync(path.join(ROOT, have), path.join(ROOT, want)); manifest[url] = want; console.log("  renamed image -> " + want); }
+      usedFiles.add(manifest[url]); return "/" + manifest[url];
+    }
     let u = url;
     const m = u.match(/drive\.google\.com\/thumbnail\?id=([\w-]+)/);
     if (m) u = "https://drive.google.com/thumbnail?id=" + m[1] + "&sz=w1200";
@@ -52,6 +62,7 @@ async function saveImage(url, base) {
     const file = "images/products/" + base + "." + ext;
     fs.mkdirSync(path.join(ROOT, "images/products"), { recursive: true });
     fs.writeFileSync(path.join(ROOT, file), buf);
+    manifest[url] = file; usedFiles.add(file);
     return "/" + file;
   } catch (e) { console.log("  image kept remote (" + e.message + "): " + url); return url; }
 }
@@ -78,10 +89,11 @@ function productJsonLd(p, url, imgs) {
 }
 
 function productPage(p, slug, imgs, all) {
+  const seo = SEO[String(p.id)] || null;
   const url = SITE + "/products/" + slug + "/";
   const off = p.originalPrice > p.price ? Math.round((p.originalPrice - p.price) / p.originalPrice * 100) : 0;
-  const title = p.name + " | Buy Online in India | OtakuOriginals";
-  const desc = (p.name + " (" + p.category + "). " + (p.description || "") + " Free delivery across India. Pay by UPI or Cash on Delivery.").replace(/\s+/g, " ").slice(0, 158);
+  const title = ((seo && seo.seoTitle) || (p.name + " | Buy Online in India")) + " | OtakuOriginals";
+  const desc = (seo && seo.metaDescription) || (p.name + " (" + p.category + "). " + (p.description || "") + " Free delivery across India. Pay by UPI or Cash on Delivery.").replace(/\s+/g, " ").slice(0, 158);
   const crumbs = { "@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
     { "@type": "ListItem", "position": 1, "name": "Home", "item": SITE + "/" },
     { "@type": "ListItem", "position": 2, "name": p.category, "item": SITE + "/#shop" },
@@ -113,8 +125,8 @@ function productPage(p, slug, imgs, all) {
 <nav aria-label="Breadcrumb" class="muted small"><a href="/">Home</a> › <a href="/#shop">${esc(p.category)}</a> › ${esc(p.name)}</nav>
 <div class="pp-grid">
   <div class="pp-img">
-    <img src="${esc(imgs[0] || "/assets/placeholder.svg")}" alt="${esc(p.name)} - ${esc(p.category)} by OtakuOriginals India" width="800" height="1000">
-    ${imgs.length > 1 ? `<div class="pp-thumbs">${imgs.slice(1).map((u, i) => `<img src="${esc(u)}" alt="${esc(p.name)} - photo ${i + 2}" loading="lazy" width="70" height="88">`).join("")}</div>` : ""}
+    <img src="${esc(imgs[0] || "/assets/placeholder.svg")}" alt="${esc((seo && seo.altText) || (p.name + " - " + p.category + " by OtakuOriginals India"))}" width="800" height="1000">
+    ${imgs.length > 1 ? `<div class="pp-thumbs">${imgs.slice(1).map((u, i) => `<img src="${esc(u)}" alt="${esc(((seo && seo.altText) || p.name) + " - photo " + (i + 2))}" loading="lazy" width="70" height="88">`).join("")}</div>` : ""}
   </div>
   <div>
     <span class="card-cat">${esc(p.category)}${p.badge ? " · " + esc(p.badge) : ""}</span>
@@ -137,7 +149,7 @@ ${others.length ? `<h2 style="margin-top:40px">More from OtakuOriginals</h2><div
 function homeGrid(products) {
   return products.map((p) => `
         <article class="card seo-card" data-seo="1">
-          <a class="card-img" href="/products/${slugify(p)}/" aria-label="${esc(p.name)}"><img src="${esc(p._img)}" alt="${esc(p.name)} - ${esc(p.category)} India" loading="lazy" width="600" height="750"></a>
+          <a class="card-img" href="/products/${slugify(p)}/" aria-label="${esc(p.name)}"><img src="${esc(p._img)}" alt="${esc((SEO[String(p.id)] && SEO[String(p.id)].altText) || (p.name + " - " + p.category + " India"))}" loading="lazy" width="600" height="750"></a>
           <div class="card-body"><span class="card-cat">${esc(p.category)}</span><h3 class="card-name"><a href="/products/${slugify(p)}/">${esc(p.name)}</a></h3><div class="price-row"><span class="price">${inr(p.price)}</span>${p.originalPrice > p.price ? `<span class="old">${inr(p.originalPrice)}</span>` : ""}</div></div>
         </article>`).join("");
 }
@@ -168,11 +180,19 @@ function patchHome(products) {
     const slug = slugify(p);
     const list = (Array.isArray(p.images) && p.images.length ? p.images : [p.image]).filter(Boolean).slice(0, 4);
     const saved = [];
-    for (let i = 0; i < list.length; i++) saved.push(await saveImage(list[i], slug + (i ? "-" + (i + 1) : "")));
+    const baseName = (SEO[String(p.id)] && SEO[String(p.id)].imageBase) || slug;
+    for (let i = 0; i < list.length; i++) saved.push(await saveImage(list[i], baseName + (i ? "-" + (i + 1) : "")));
     imgMap[p.id] = saved; p._img = saved[0] || "/assets/placeholder.svg";
   }
   for (const p of products) write("products/" + slugify(p) + "/index.html", productPage(p, slugify(p), imgMap[p.id], products));
   patchHome(products);
+  // remove photos that are no longer used, keep the manifest
+  try {
+    const dir = path.join(ROOT, "images/products");
+    if (fs.existsSync(dir)) fs.readdirSync(dir).forEach((f) => { if (f !== "manifest.json" && !usedFiles.has("images/products/" + f)) fs.rmSync(path.join(dir, f)); });
+    for (const k of Object.keys(manifest)) if (!usedFiles.has(manifest[k])) delete manifest[k];
+    write(MAN, JSON.stringify(manifest, null, 2) + "\n");
+  } catch (e) { console.log("cleanup skipped: " + e.message); }
   const today = new Date().toISOString().slice(0, 10);
   const urls = [`  <url>\n    <loc>${SITE}/</loc>\n    <lastmod>${today}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>1.0</priority>\n  </url>`].concat(products.map((p) =>
     `  <url>\n    <loc>${SITE}/products/${slugify(p)}/</loc>\n    <lastmod>${today}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.8</priority>\n` +
