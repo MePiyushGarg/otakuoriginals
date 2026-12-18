@@ -13,10 +13,20 @@ const SITE = "https://otakuoriginals.shop";
 const read = (f) => fs.readFileSync(path.join(ROOT, f), "utf8");
 const write = (f, s) => { fs.mkdirSync(path.dirname(path.join(ROOT, f)), { recursive: true }); fs.writeFileSync(path.join(ROOT, f), s); };
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const slugify = (p) => String(p.name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 70) + "-" + p.id;
+const cleanSlug = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 70);
+const slugify = (p) => p.slug && cleanSlug(p.slug) ? cleanSlug(p.slug) : String(p.name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 70) + "-" + p.id;
 const inr = (n) => "₹" + Number(n).toLocaleString("en-IN");
 
 let SEO = {}; try { SEO = JSON.parse(read("data/seo-keywords.json")).products || {}; } catch (e) { SEO = {}; }
+/* SEO text for a product: what you typed in the admin panel wins; the SEO agent fills the rest */
+function seoFor(p) {
+  const a = Object.assign({}, SEO[String(p.id)] || {});
+  if (p.seoKeyword) { a.primary = p.seoKeyword; a.imageBase = cleanSlug(p.seoKeyword) + "-" + p.id; a.altText = p.name + " - " + p.seoKeyword; }
+  if (p.seoTitle) a.seoTitle = p.seoTitle;
+  if (p.seoDescription) a.metaDescription = p.seoDescription;
+  if (p.seoText) a.pageDescription = [String(p.description || "").trim(), p.seoText].filter(Boolean).join(" ");
+  return Object.keys(a).length ? a : null;
+}
 function loadLocalConfig() {
   const ctx = { STORE_CONFIG: {}, window: {} };
   vm.createContext(ctx);
@@ -70,7 +80,7 @@ const absUrl = (u) => /^https?:/i.test(u) ? u : SITE + (u.startsWith("/") ? u : 
 
 function productJsonLd(p, url, imgs) {
   const o = {
-    "@context": "https://schema.org", "@type": "Product", "@id": url + "#product", "name": p.name, "description": p.description || p.name,
+    "@context": "https://schema.org", "@type": "Product", "@id": url + "#product", "name": p.name, "description": ((seoFor(p) && seoFor(p).pageDescription) || p.description || p.name),
     "image": imgs.map(absUrl), "sku": "OO-" + p.id, "category": p.category,
     "brand": { "@type": "Brand", "name": "OtakuOriginals" },
     "offers": {
@@ -89,7 +99,7 @@ function productJsonLd(p, url, imgs) {
 }
 
 function productPage(p, slug, imgs, all) {
-  const seo = SEO[String(p.id)] || null;
+  const seo = seoFor(p);
   const url = SITE + "/products/" + slug + "/";
   const off = p.originalPrice > p.price ? Math.round((p.originalPrice - p.price) / p.originalPrice * 100) : 0;
   const title = ((seo && seo.seoTitle) || (p.name + " | Buy Online in India")) + " | OtakuOriginals";
@@ -133,7 +143,7 @@ function productPage(p, slug, imgs, all) {
     <h1>${esc(p.name)}</h1>
     <div class="pp-price"><b>${inr(p.price)}</b>${off ? `<s>${inr(p.originalPrice)}</s><span class="badge off" style="position:static">-${off}%</span>` : ""}</div>
     <p><strong>${p.inStock === false ? "Currently out of stock" : "In stock"}</strong> · Free delivery across India · Extra 5% off on UPI</p>
-    <p>${esc(p.description || "")}</p>
+    <p>${esc((seo && seo.pageDescription) || p.description || "")}</p>
     <ul><li>Free delivery on every order, anywhere in India</li><li>Pay by UPI or Cash on Delivery</li><li>Dispatched in 2-4 working days, delivered in about 4-8 working days</li><li>Damaged or wrong item? Replacement help within 48 hours on WhatsApp</li></ul>
     <a class="btn btn-primary" href="/#shop">Order now →</a>
     <a class="btn btn-ghost" href="https://wa.me/919115521711?text=${encodeURIComponent("Hi OtakuOriginals, I want to buy: " + p.name)}" rel="noopener">Ask on WhatsApp</a>
@@ -149,7 +159,7 @@ ${others.length ? `<h2 style="margin-top:40px">More from OtakuOriginals</h2><div
 function homeGrid(products) {
   return products.map((p) => `
         <article class="card seo-card" data-seo="1">
-          <a class="card-img" href="/products/${slugify(p)}/" aria-label="${esc(p.name)}"><img src="${esc(p._img)}" alt="${esc((SEO[String(p.id)] && SEO[String(p.id)].altText) || (p.name + " - " + p.category + " India"))}" loading="lazy" width="600" height="750"></a>
+          <a class="card-img" href="/products/${slugify(p)}/" aria-label="${esc(p.name)}"><img src="${esc(p._img)}" alt="${esc((seoFor(p) && seoFor(p).altText) || (p.name + " - " + p.category + " India"))}" loading="lazy" width="600" height="750"></a>
           <div class="card-body"><span class="card-cat">${esc(p.category)}</span><h3 class="card-name"><a href="/products/${slugify(p)}/">${esc(p.name)}</a></h3><div class="price-row"><span class="price">${inr(p.price)}</span>${p.originalPrice > p.price ? `<span class="old">${inr(p.originalPrice)}</span>` : ""}</div></div>
         </article>`).join("");
 }
@@ -180,7 +190,7 @@ function patchHome(products) {
     const slug = slugify(p);
     const list = (Array.isArray(p.images) && p.images.length ? p.images : [p.image]).filter(Boolean).slice(0, 4);
     const saved = [];
-    const baseName = (SEO[String(p.id)] && SEO[String(p.id)].imageBase) || slug;
+    const baseName = (seoFor(p) && seoFor(p).imageBase) || slug;
     for (let i = 0; i < list.length; i++) saved.push(await saveImage(list[i], baseName + (i ? "-" + (i + 1) : "")));
     imgMap[p.id] = saved; p._img = saved[0] || "/assets/placeholder.svg";
   }
