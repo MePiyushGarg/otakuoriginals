@@ -175,6 +175,7 @@ function patchHome(products) {
   else console.log("WARNING: could not find #productGrid in index.html");
   if (/<!--SEO-LD-START-->/.test(html)) html = html.replace(/<!--SEO-LD-START-->[\s\S]*?<!--SEO-LD-END-->/, ldTag);
   else html = html.replace("</head>", "  " + ldTag + "\n</head>");
+  if (!/product-links\.js/.test(html)) html = html.replace("</body>", '  <script src="/product-links.js" defer></script>\n</body>');
   write("index.html", html);
 }
 
@@ -195,6 +196,7 @@ function patchHome(products) {
     imgMap[p.id] = saved; p._img = saved[0] || "/assets/placeholder.svg";
   }
   for (const p of products) write("products/" + slugify(p) + "/index.html", productPage(p, slugify(p), imgMap[p.id], products));
+  write("products/index.json", JSON.stringify(Object.fromEntries(products.map((p) => [String(p.id), "/products/" + slugify(p) + "/"]))) + "\n");
   patchHome(products);
   // remove photos that are no longer used, keep the manifest
   try {
