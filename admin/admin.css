@@ -231,3 +231,12 @@ label { display: flex; flex-direction: column; gap: 5px; font-weight: 600; font-
 .trow { display: flex; justify-content: space-between; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--line); font-size: 14px; }
 .trow:last-child { border-bottom: 0; }
 @media (max-width: 760px) { .kpis3 { grid-template-columns: 1fr 1fr; } .bars { height: 120px; } }
+
+/* SEO fields & page link */
+.seo-box { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin: 4px 0 12px; background: var(--soft); }
+.seo-box summary { cursor: pointer; font-weight: 600; font-size: 13px; }
+.seo-box label { margin-top: 10px; display: block; }
+.p-link { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; margin-top: 4px; }
+.p-link code { background: var(--soft); padding: 2px 6px; border-radius: 6px; word-break: break-all; }
+.p-link .live { color: #1b8a3a; font-weight: 600; }
+.p-link .wait { color: #b26a00; font-weight: 600; }
