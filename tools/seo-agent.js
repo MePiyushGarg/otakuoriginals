@@ -9,6 +9,7 @@
 
    SAFETY RULES (on purpose):
    - Your real product name in the Sheet is NEVER changed (orders and stock use it).
+   - The product PAGE keeps your own description first; the agent only adds plain sentences after it.
    - A product's SEO text is kept for at least 14 days, so Google sees stable pages.
    - Franchise names are used only if YOU already wrote them in that product's name/description; words like "official" or "licensed" are never used.
    - If Google can't be reached, the old data is kept.
@@ -103,6 +104,19 @@ function fitDesc(p, primary, secondary) {
   return d + ".";
 }
 
+const CAT_ONE = { "Action Figures": "action figure", "Posters": "poster", "Stickers": "sticker pack", "Anime Merch": "anime merchandise item" };
+/* The text shown on the product page. Your own description always comes first, unchanged; we only add honest, plain sentences after it. */
+function pageText(p, primary) {
+  const base = String(p.description || "").replace(/\s+/g, " ").trim();
+  const kind = CAT_ONE[p.category] || "anime merchandise item";
+  const parts = [];
+  if (base) parts.push(/[.!?]$/.test(base) ? base : base + ".");
+  parts.push(p.name + " is " + (/^[aeiou]/.test(kind) ? "an " : "a ") + kind + " you can buy online in India from OtakuOriginals.");
+  if (!base.toLowerCase().includes(primary)) parts.push("Looking for " + primary + "? Order today with free delivery across India.");
+  parts.push("Pay by UPI for an extra 5% off, or choose Cash on Delivery.");
+  return parts.join(" ");
+}
+
 (async () => {
   const local = loadLocal();
   const products = (await getProducts(local)).filter((p) => p && p.name);
@@ -114,10 +128,11 @@ function fitDesc(p, primary, secondary) {
     const sig = [p.name, p.category, p.description].join("|");
     const fresh = prev && prev.sig === sig && now - Date.parse(prev.changed || 0) < HOLD_DAYS * 864e5;
     if (fresh) { out.products[key] = prev; console.log("#" + key + " kept (changed less than " + HOLD_DAYS + " days ago)"); continue; }
+    if (p.seoKeyword) { out.products[key] = prev || {}; console.log("#" + key + " keyword set by you in admin: \"" + p.seoKeyword + "\""); continue; }
     const r = await research(p);
     if (!r || !r.ranked.length) { if (prev) out.products[key] = prev; console.log("#" + key + " no new keywords; keeping old"); continue; }
     const primary = r.ranked[0], secondary = r.ranked.slice(1, 5);
-    const entry = { sig, name: p.name, primary, secondary, seoTitle: fitTitle(p.name, primary), metaDescription: fitDesc(p, primary, secondary),
+    const entry = { sig, name: p.name, primary, secondary, seoTitle: fitTitle(p.name, primary), metaDescription: fitDesc(p, primary, secondary), pageDescription: pageText(p, primary),
       imageBase: slug(primary) + "-" + p.id, altText: p.name + " - " + primary, changed: new Date().toISOString(), candidates: r.ranked.slice(0, 10) };
     const same = prev && prev.primary === primary && prev.seoTitle === entry.seoTitle;
     if (same) entry.changed = prev.changed;
