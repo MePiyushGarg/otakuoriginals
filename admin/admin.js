@@ -424,6 +424,19 @@
   });
 
   /* ---------- products ---------- */
+  const SITE_ORIGIN = "https://otakuoriginals.shop";
+  const cleanSlug = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 70);
+  const slugOf = (p) => p.slug ? cleanSlug(p.slug) : cleanSlug(p.name).slice(0, 70) + "-" + p.id;   // same rule as tools/build-seo.js
+  const pageUrl = (p) => SITE_ORIGIN + "/products/" + slugOf(p) + "/";
+  async function checkLive() {                       // is the product page already published? (admin is on the same site)
+    for (const p of state.products) {
+      const el = document.querySelector('[data-live="' + p.id + '"]'); if (!el) continue;
+      try {
+        const r = await fetch("/products/" + slugOf(p) + "/", { method: "HEAD", cache: "no-store" });
+        el.className = r.ok ? "live" : "wait"; el.textContent = r.ok ? "● Live on Google-ready page" : "○ Not published yet (goes live at the next update)";
+      } catch (e) { el.textContent = ""; }
+    }
+  }
   function renderProducts() {
     $("#productList").innerHTML = state.products.length ? state.products.map((p) => `
       <div class="prow">
@@ -432,6 +445,7 @@
           <div class="p-name">${esc(p.name)}</div>
           <div class="p-meta">${esc(p.category)}${p.badge ? " · " + esc(p.badge) : ""} · ${inr(p.price)}${p.originalPrice > p.price ? ` <s>${inr(p.originalPrice)}</s>` : ""} · ID ${p.id}</div>
           <div class="tags"><span class="badge ${p.inStock ? "green" : "red"}">${p.inStock ? "In stock" : "Out of stock"}</span>${p.active ? "" : '<span class="badge gray">Hidden</span>'}</div>
+          <div class="p-link"><code>${esc(pageUrl(p))}</code> <button class="btn sm" data-copylink="${p.id}">Copy link</button> <a class="btn sm" href="${esc(pageUrl(p))}" target="_blank" rel="noopener">Open page</a> <span data-live="${p.id}"></span></div>
         </div>
         <div class="p-actions">
           <button class="btn sm" data-edit="${p.id}">Edit</button>
@@ -441,11 +455,13 @@
         </div>
       </div>`).join("") :
       `<div class="empty">No products yet. Tap “Add product” to add your first one.<br>Until then your website shows its sample product.</div>`;
+    checkLive();
   }
   $("#productList").addEventListener("click", async (e) => {
     const t = e.target.closest("button"); if (!t) return;
     const find = (id) => state.products.find((p) => p.id === +id);
     if (t.dataset.edit) { openForm(find(t.dataset.edit)); return; }
+    if (t.dataset.copylink) { const u = pageUrl(find(t.dataset.copylink)); try { await navigator.clipboard.writeText(u); toast("Link copied"); } catch (x) { prompt("Copy this link:", u); } return; }
     if (t.dataset.del) {
       const p = find(t.dataset.del);
       if (!confirm(`Delete “${p.name}” permanently?`)) return;
@@ -458,6 +474,19 @@
     try { const d = await api({ type: "adminSaveProduct", product: upd }); if (d.ok) { toast("Updated"); loadAll(); } else toast(d.error || "Could not update"); } catch (err) { toast(err.message); }
   });
   $("#addProductBtn").addEventListener("click", () => openForm(null));
+  $("#publishSeoBtn").addEventListener("click", async (e) => {
+    const b = e.currentTarget; b.disabled = true;
+    try { const d = await api({ type: "adminPublishSeo" }); toast(d.ok ? "Publishing started. Pages update in about 1-2 minutes." : (d.error || "Could not start")); } catch (x) { toast(x.message); }
+    b.disabled = false;
+  });
+  (function seoCounters() {
+    const f = $("#productForm"), upd = () => {
+      $("#seoTitleN").textContent = f.seoTitle.value.length + "/60"; $("#seoDescN").textContent = f.seoDescription.value.length + "/155";
+      const name = f.name.value, base = f.slug.value ? cleanSlug(f.slug.value) : (cleanSlug(name).slice(0, 70) + "-" + (state.editing || "NEW"));
+      $("#slugShow").textContent = base;
+    };
+    f.addEventListener("input", upd); f.addEventListener("reset", () => setTimeout(upd, 0)); window.__seoUpd = upd;
+  })();
 
   /* ---------- discounts ---------- */
   const STATE_BADGE = { active: ["green", "Active"], scheduled: ["blue", "Scheduled"], expired: ["gray", "Expired"], off: ["gray", "Paused"] };
@@ -562,7 +591,9 @@
       f.name.value = p.name; f.category.value = p.category; f.badge.value = p.badge || ""; syncOptButtons();
       f.price.value = p.price; f.originalPrice.value = p.originalPrice || "";
       f.description.value = p.description || ""; f.inStock.checked = !!p.inStock; f.active.checked = p.active !== false;
+      f.seoKeyword.value = p.seoKeyword || ""; f.seoTitle.value = p.seoTitle || ""; f.seoDescription.value = p.seoDescription || ""; f.seoText.value = p.seoText || ""; f.slug.value = p.slug || "";
     }
+    if (window.__seoUpd) window.__seoUpd();
     drawThumbs(); $("#productModal").hidden = false; document.body.style.overflow = "hidden";
   }
   /* categories & badges you can extend */
@@ -662,7 +693,8 @@
       const d = await api({ type: "adminSaveProduct", product: {
         id: state.editing, name, category: f.category.value, badge: f.badge.value, price,
         originalPrice: Number(f.originalPrice.value) || 0, description: f.description.value.trim(),
-        inStock: f.inStock.checked, active: f.active.checked, images: state.images } });
+        inStock: f.inStock.checked, active: f.active.checked, images: state.images,
+        seoKeyword: f.seoKeyword.value.trim(), seoTitle: f.seoTitle.value.trim(), seoDescription: f.seoDescription.value.trim(), seoText: f.seoText.value.trim(), slug: f.slug.value.trim() } });
       if (d.ok) { closeForm(); toast("Product saved"); await loadAll(); }
       else err.textContent = d.error || "Could not save.";
     } catch (x) { err.textContent = x.message; }
