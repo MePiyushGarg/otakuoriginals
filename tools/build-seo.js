@@ -51,14 +51,15 @@ async function getProducts(local) {
 const MAN = "images/products/manifest.json";
 let manifest = {}; try { manifest = JSON.parse(read(MAN)); } catch (e) { manifest = {}; }
 const usedFiles = new Set();
-async function saveImage(url, base) {
+async function saveImage(url, base, key) {
+  key = key || url;
   if (!/^https?:/i.test(url)) return url.replace(/^\.?\//, "/");          // already a file on this site
   try {
-    const have = manifest[url];                                          // same photo as last time: just (re)name it, no download
+    const have = manifest[key];                                          // same photo as last time: just (re)name it, no download
     if (have && fs.existsSync(path.join(ROOT, have))) {
       const want = "images/products/" + base + path.extname(have);
-      if (want !== have) { fs.renameSync(path.join(ROOT, have), path.join(ROOT, want)); manifest[url] = want; console.log("  renamed image -> " + want); }
-      usedFiles.add(manifest[url]); return "/" + manifest[url];
+      if (want !== have) { fs.renameSync(path.join(ROOT, have), path.join(ROOT, want)); manifest[key] = want; console.log("  renamed image -> " + want); }
+      usedFiles.add(manifest[key]); return "/" + manifest[key];
     }
     let u = url;
     const m = u.match(/drive\.google\.com\/thumbnail\?id=([\w-]+)/);
@@ -72,7 +73,7 @@ async function saveImage(url, base) {
     const file = "images/products/" + base + "." + ext;
     fs.mkdirSync(path.join(ROOT, "images/products"), { recursive: true });
     fs.writeFileSync(path.join(ROOT, file), buf);
-    manifest[url] = file; usedFiles.add(file);
+    manifest[key] = file; usedFiles.add(file);
     return "/" + file;
   } catch (e) { console.log("  image kept remote (" + e.message + "): " + url); return url; }
 }
@@ -98,17 +99,54 @@ function productJsonLd(p, url, imgs) {
   return o;
 }
 
-function productPage(p, slug, imgs, all) {
+const parseLines = (t) => String(t || "").split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
+function parseSpecs(p) {
+  const rows = parseLines(p.specs).map((l) => { const i = l.indexOf(":"); return i > 0 ? [l.slice(0, i).trim(), l.slice(i + 1).trim()] : null; }).filter((r) => r && r[1]);
+  const has = (k) => rows.some((r) => r[0].toLowerCase() === k);
+  const m = String(p.name).match(/(\d+(?:\.\d+)?)\s?(cm|mm|inch|in)\b/i);          // size written in the name (e.g. "18cm") is added automatically
+  if (m && !has("size") && !has("height")) rows.unshift(["Size", m[1] + " " + m[2].toLowerCase().replace(/^in$/, "inch")]);
+  const A3 = String(p.name).match(/\b(A[2-5])\b/); if (A3 && !has("paper size") && !has("size")) rows.unshift(["Paper size", A3[1]]);
+  if (!has("category")) rows.push(["Category", p.category]);
+  rows.push(["Brand", "OtakuOriginals"], ["Sold by", "OtakuOriginals, Patiala, India"], ["Delivery", "Free, all over India"]);
+  return rows;
+}
+function reviewStats(list) {
+  const n = list.length; if (!n) return null;
+  const avg = list.reduce((a, r) => a + Number(r.rating || 0), 0) / n;
+  const bars = [5, 4, 3, 2, 1].map((s) => list.filter((r) => Number(r.rating) === s).length);
+  return { n, avg, bars };
+}
+const stars = (n) => { n = Math.round(Number(n) || 0); return "★★★★★".slice(0, n) + "☆☆☆☆☆".slice(0, 5 - n); };
+function reviewsHtml(list) {
+  return list.slice(0, 20).map((r) => `<article class="rv"><div class="rv-h"><b>${esc(r.name || "Customer")}</b>${r.verified ? '<span class="vp">✔ Verified purchase</span>' : ""}</div><div class="rv-s">${stars(r.rating)}</div><p>${esc(r.comment || "")}</p>${(r.images || []).map((u) => `<img class="rv-img" src="${esc(u)}" alt="Customer photo" loading="lazy">`).join("")}<small>${esc(r.date || "")}</small></article>`).join("");
+}
+
+function productPage(p, slug, imgs, all, reviews, hook) {
   const seo = seoFor(p);
   const url = SITE + "/products/" + slug + "/";
   const off = p.originalPrice > p.price ? Math.round((p.originalPrice - p.price) / p.originalPrice * 100) : 0;
   const title = ((seo && seo.seoTitle) || (p.name + " | Buy Online in India")) + " | OtakuOriginals";
   const desc = (seo && seo.metaDescription) || (p.name + " (" + p.category + "). " + (p.description || "") + " Free delivery across India. Pay by UPI or Cash on Delivery.").replace(/\s+/g, " ").slice(0, 158);
+  const specs = parseSpecs(p), highlights = parseLines(p.highlights || (seo && seo.highlights));
+  const mine = reviews.filter((r) => String(r.product || "").trim().toLowerCase() === String(p.name).trim().toLowerCase());
+  const st = reviewStats(mine);
+  const longText = (seo && seo.pageDescription) || p.description || "";
+  const ld = productJsonLd(p, url, imgs);
+  ld.description = longText || p.name;
+  ld.additionalProperty = specs.slice(0, 12).map((r) => ({ "@type": "PropertyValue", "name": r[0], "value": r[1] }));
+  if (st) {                                                // only REAL, approved customer reviews are ever added to the schema
+    ld.aggregateRating = { "@type": "AggregateRating", "ratingValue": st.avg.toFixed(1), "reviewCount": st.n, "bestRating": "5", "worstRating": "1" };
+    ld.review = mine.slice(0, 5).map((r) => ({ "@type": "Review", "author": { "@type": "Person", "name": r.name || "Customer" }, "reviewRating": { "@type": "Rating", "ratingValue": String(r.rating), "bestRating": "5" }, "reviewBody": String(r.comment || ""), "datePublished": r.date }));
+  }
   const crumbs = { "@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
     { "@type": "ListItem", "position": 1, "name": "Home", "item": SITE + "/" },
     { "@type": "ListItem", "position": 2, "name": p.category, "item": SITE + "/#shop" },
     { "@type": "ListItem", "position": 3, "name": p.name, "item": url } ] };
-  const others = all.filter((x) => x.id !== p.id).slice(0, 4);
+  const others = all.filter((x) => x.id !== p.id).slice(0, 6);
+  const alt = (i) => esc(((seo && seo.altText) || (p.name + " - " + p.category + " by OtakuOriginals India")) + (i ? " - photo " + (i + 1) : ""));
+  const inStock = p.inStock !== false;
+  const wa = "https://wa.me/919115521711?text=" + encodeURIComponent("Hi OtakuOriginals, I have a question about: " + p.name);
+  const first = imgs[0] || "/assets/placeholder.svg";
   return `<!DOCTYPE html>
 <html lang="en-IN">
 <head>
@@ -119,38 +157,122 @@ function productPage(p, slug, imgs, all) {
 <link rel="canonical" href="${url}">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <meta property="og:type" content="product"><meta property="og:site_name" content="OtakuOriginals"><meta property="og:locale" content="en_IN">
-<meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:url" content="${url}"><meta property="og:image" content="${esc(absUrl(imgs[0] || "/assets/og-image.png"))}">
+<meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:url" content="${url}"><meta property="og:image" content="${esc(absUrl(first))}">
 <meta property="product:price:amount" content="${p.price}"><meta property="product:price:currency" content="INR">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.ico?v=2" sizes="any"><link rel="apple-touch-icon" href="/assets/apple-touch-icon.png?v=2">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/style.css?v=15">
-<style>.pp{max-width:1000px;margin:0 auto;padding:30px 20px 60px}.pp-grid{display:grid;grid-template-columns:1fr 1fr;gap:34px;align-items:start}.pp-img img{width:100%;border:2px solid #111;box-shadow:6px 6px 0 #111;background:#fff;aspect-ratio:4/5;object-fit:cover}.pp-thumbs{display:flex;gap:8px;margin-top:12px}.pp-thumbs img{width:70px;height:88px;object-fit:cover;border:2px solid #111}.pp h1{font-size:clamp(1.6rem,4vw,2.3rem);line-height:1.15;margin:6px 0 12px}.pp-price{display:flex;gap:10px;align-items:baseline;margin:10px 0}.pp-price b{font-size:1.9rem}.pp-price s{color:#666}.pp ul{list-style:disc;padding-left:20px;margin:12px 0}.pp .btn{margin:6px 8px 6px 0}.pp-bar{display:flex;justify-content:space-between;align-items:center;padding:14px 20px;border-bottom:2px solid #111;background:#fff}.pp-more{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;margin-top:14px}.pp-more a{border:2px solid #111;background:#fff;padding:10px;font-size:.9rem}.pp-more img{width:100%;aspect-ratio:4/5;object-fit:cover;margin-bottom:6px}@media(max-width:720px){.pp-grid{grid-template-columns:1fr}}</style>
-<script type="application/ld+json">${JSON.stringify(productJsonLd(p, url, imgs))}</script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#111;--red:#e63946;--mut:#667085;--line:#e5e7eb;--bg:#f4f5f7;--green:#0f8a3c}
+*{box-sizing:border-box;margin:0;padding:0}html{scroll-behavior:smooth}
+body{font-family:Inter,system-ui,sans-serif;color:var(--ink);background:var(--bg);line-height:1.5;padding-bottom:76px}
+a{color:inherit;text-decoration:none}button{font:inherit;cursor:pointer;border:0;background:none}
+.bar{position:sticky;top:0;z-index:30;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 18px;background:#fff;border-bottom:1px solid var(--line)}
+.brand{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:1.25rem}.brand span{color:var(--red)}
+.bar a.lnk{font-weight:600;font-size:.9rem;padding:8px 12px;border:1px solid var(--line);border-radius:8px}
+.wrap{max-width:1150px;margin:0 auto;padding:14px 16px}
+.crumb{font-size:.8rem;color:var(--mut);margin:4px 0 12px}.crumb a:hover{text-decoration:underline}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:20px}
+.top{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:28px;align-items:start}
+.gal{display:grid;grid-template-columns:68px 1fr;gap:12px;position:sticky;top:76px}
+.thumbs{display:flex;flex-direction:column;gap:8px;max-height:460px;overflow:auto}
+.thumbs button{width:62px;height:62px;border:2px solid var(--line);border-radius:8px;overflow:hidden;background:#fff;padding:0}
+.thumbs button.on{border-color:var(--red)}.thumbs img{width:100%;height:100%;object-fit:cover}
+.main{position:relative;border:1px solid var(--line);border-radius:10px;background:#fff;aspect-ratio:1/1;max-height:460px;display:grid;place-items:center;overflow:hidden}
+.main img{max-width:100%;max-height:100%;object-fit:contain}
+.nav{position:absolute;top:50%;transform:translateY(-50%);width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.92);box-shadow:0 1px 6px rgba(0,0,0,.25);font-size:1.2rem}
+.nav.p{left:8px}.nav.n{right:8px}
+.info h1{font-size:1.45rem;line-height:1.3;font-weight:600}
+.rate{display:flex;align-items:center;gap:8px;margin:8px 0;font-size:.9rem}
+.pill{background:var(--green);color:#fff;font-weight:700;font-size:.8rem;padding:2px 8px;border-radius:6px}
+.rate a{color:var(--mut)}.rate a:hover{text-decoration:underline}
+.price{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:10px 0 2px}
+.price b{font-size:2rem;font-weight:700}.price s{color:var(--mut)}.price .off{color:var(--green);font-weight:700}
+.tax{font-size:.78rem;color:var(--mut)}
+.box{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-top:14px;background:#fafafa}
+.box h3{font-size:.95rem;margin-bottom:6px}.box li{list-style:none;font-size:.88rem;padding:3px 0}
+.box li::before{content:"✔ ";color:var(--green)}
+.stock{font-weight:700;margin-top:10px}.stock.in{color:var(--green)}.stock.out{color:var(--red)}
+.cta{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
+.btn{flex:1;min-width:150px;padding:14px 18px;border-radius:10px;font-weight:700;font-size:1rem;text-align:center;border:2px solid var(--ink)}
+.btn.add{background:#ffd814;border-color:#e0b800;color:#111}.btn.buy{background:var(--red);border-color:var(--red);color:#fff}.btn.wa{background:#fff}
+.trust{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px;text-align:center;font-size:.78rem;color:var(--mut)}
+.trust div{border:1px solid var(--line);border-radius:8px;padding:8px 4px;background:#fff}.trust b{display:block;color:var(--ink);font-size:.82rem}
+.sec{margin-top:16px}.sec h2{font-size:1.2rem;margin-bottom:12px}
+.sec ul.hl{padding-left:20px}.sec ul.hl li{margin:6px 0}
+.desc p{color:#222;margin-bottom:10px}
+table.spec{width:100%;border-collapse:collapse;font-size:.92rem}table.spec td{padding:10px 12px;border-bottom:1px solid var(--line)}
+table.spec td:first-child{width:38%;background:#f7f7f8;color:var(--mut);font-weight:600}
+.rv-top{display:grid;grid-template-columns:200px 1fr;gap:24px;align-items:center;margin-bottom:12px}
+.avg{font-size:2.6rem;font-weight:700}.avg small{font-size:1rem;color:var(--mut);font-weight:500}
+.bars div{display:grid;grid-template-columns:34px 1fr 28px;gap:8px;align-items:center;font-size:.82rem;margin:3px 0}
+.bars i{display:block;height:8px;border-radius:99px;background:#eee;overflow:hidden}.bars i b{display:block;height:100%;background:#f5a623}
+.rv{border-top:1px solid var(--line);padding:14px 0}.rv-h{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.vp{font-size:.75rem;color:var(--green);font-weight:600}
+.rv-s{color:#f5a623;letter-spacing:2px}.rv p{margin:4px 0}.rv small{color:var(--mut)}.rv-img{width:90px;height:90px;object-fit:cover;border-radius:8px;margin:6px 8px 0 0;border:1px solid var(--line)}
+.wr{display:inline-block;margin-top:10px;padding:10px 16px;border:2px solid var(--ink);border-radius:10px;font-weight:700}
+.more{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.more a{border:1px solid var(--line);border-radius:10px;padding:10px;background:#fff;font-size:.88rem}.more img{width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:8px;margin-bottom:6px}
+.sticky{display:none;position:fixed;left:0;right:0;bottom:0;z-index:40;background:#fff;border-top:1px solid var(--line);padding:10px 12px;gap:10px;box-shadow:0 -4px 14px rgba(0,0,0,.08)}
+.sticky .btn{min-width:0;padding:12px 10px}
+@media(max-width:820px){.top{grid-template-columns:1fr}.gal{position:static;grid-template-columns:1fr}.thumbs{flex-direction:row;order:2;max-height:none}.main{max-height:380px}.sticky{display:flex}.cta .btn.add,.cta .btn.buy{display:none}.rv-top{grid-template-columns:1fr}.info h1{font-size:1.2rem}}
+</style>
+<script type="application/ld+json">${JSON.stringify(ld)}</script>
 <script type="application/ld+json">${JSON.stringify(crumbs)}</script>
 </head>
 <body>
-<div class="pp-bar"><a href="/" class="brand">Otaku<span>Originals</span></a><a href="/#shop" class="btn btn-ghost">Shop all</a></div>
-<main class="pp">
-<nav aria-label="Breadcrumb" class="muted small"><a href="/">Home</a> › <a href="/#shop">${esc(p.category)}</a> › ${esc(p.name)}</nav>
-<div class="pp-grid">
-  <div class="pp-img">
-    <img src="${esc(imgs[0] || "/assets/placeholder.svg")}" alt="${esc((seo && seo.altText) || (p.name + " - " + p.category + " by OtakuOriginals India"))}" width="800" height="1000">
-    ${imgs.length > 1 ? `<div class="pp-thumbs">${imgs.slice(1).map((u, i) => `<img src="${esc(u)}" alt="${esc(((seo && seo.altText) || p.name) + " - photo " + (i + 2))}" loading="lazy" width="70" height="88">`).join("")}</div>` : ""}
+<div class="bar"><a href="/" class="brand">Otaku<span>Originals</span></a><span><a class="lnk" href="/#shop">Shop all</a> <a class="lnk" href="/?cart=1">🛒 Cart</a></span></div>
+<div class="wrap">
+<nav class="crumb" aria-label="Breadcrumb"><a href="/">Home</a> › <a href="/#shop">${esc(p.category)}</a> › ${esc(p.name)}</nav>
+<div class="card top">
+  <div class="gal">
+    <div class="thumbs" id="thumbs">${imgs.map((u, i) => `<button type="button" class="${i ? "" : "on"}" data-i="${i}" aria-label="Photo ${i + 1}"><img src="${esc(u)}" alt="${alt(i)}" loading="${i ? "lazy" : "eager"}"></button>`).join("")}</div>
+    <div class="main"><img id="mainImg" src="${esc(first)}" alt="${alt(0)}" width="600" height="600">${imgs.length > 1 ? '<button class="nav p" id="prev" aria-label="Previous photo">‹</button><button class="nav n" id="next" aria-label="Next photo">›</button>' : ""}</div>
   </div>
-  <div>
-    <span class="card-cat">${esc(p.category)}${p.badge ? " · " + esc(p.badge) : ""}</span>
+  <div class="info">
+    <span class="tax">${esc(p.category)}${p.badge ? " · " + esc(p.badge) : ""}</span>
     <h1>${esc(p.name)}</h1>
-    <div class="pp-price"><b>${inr(p.price)}</b>${off ? `<s>${inr(p.originalPrice)}</s><span class="badge off" style="position:static">-${off}%</span>` : ""}</div>
-    <p><strong>${p.inStock === false ? "Currently out of stock" : "In stock"}</strong> · Free delivery across India · Extra 5% off on UPI</p>
-    <p>${esc((seo && seo.pageDescription) || p.description || "")}</p>
-    <ul><li>Free delivery on every order, anywhere in India</li><li>Pay by UPI or Cash on Delivery</li><li>Dispatched in 2-4 working days, delivered in about 4-8 working days</li><li>Damaged or wrong item? Replacement help within 48 hours on WhatsApp</li></ul>
-    <a class="btn btn-primary" href="/#shop">Order now →</a>
-    <a class="btn btn-ghost" href="https://wa.me/919115521711?text=${encodeURIComponent("Hi OtakuOriginals, I want to buy: " + p.name)}" rel="noopener">Ask on WhatsApp</a>
+    ${st ? `<div class="rate"><span class="pill">${st.avg.toFixed(1)} ★</span><a href="#reviews">${st.n} rating${st.n > 1 ? "s" : ""} &amp; reviews</a></div>` : `<div class="rate"><a href="#reviews">Be the first to review</a></div>`}
+    <div class="price"><b>${inr(p.price)}</b>${off ? `<s>${inr(p.originalPrice)}</s><span class="off">${off}% off</span>` : ""}</div>
+    <div class="tax">Inclusive of all taxes · Free delivery</div>
+    <div class="box"><h3>Available offers</h3><ul><li><b>Free delivery</b> on every order, anywhere in India</li><li><b>Extra 5% off</b> when you pay by UPI</li><li>Cash on Delivery available</li></ul></div>
+    <div class="stock ${inStock ? "in" : "out"}">${inStock ? "In stock" : "Currently out of stock"}</div>
+    <div class="tax">Dispatched in 2-4 working days · Delivered in about 4-8 working days · Sold by OtakuOriginals</div>
+    <div class="cta">
+      ${inStock ? `<a class="btn add" href="/?add=${p.id}">Add to Cart</a><a class="btn buy" href="/?add=${p.id}&amp;buy=1">Buy Now</a>` : ""}
+      <a class="btn wa" href="${wa}" rel="noopener">${inStock ? "Ask on WhatsApp" : "Ask when it is back"}</a>
+    </div>
+    <div class="trust"><div><b>Free delivery</b>All over India</div><div><b>48-hr help</b>Damaged / wrong item</div><div><b>Secure UPI</b>or Cash on Delivery</div></div>
   </div>
 </div>
-${others.length ? `<h2 style="margin-top:40px">More from OtakuOriginals</h2><div class="pp-more">${others.map((o) => `<a href="/products/${slugify(o)}/"><img src="${esc(o._img || "/assets/placeholder.svg")}" alt="${esc(o.name)}" loading="lazy">${esc(o.name)}<br><b>${inr(o.price)}</b></a>`).join("")}</div>` : ""}
-</main>
+${highlights.length ? `<section class="card sec"><h2>About this item</h2><ul class="hl">${highlights.map((h) => `<li>${esc(h)}</li>`).join("")}</ul></section>` : ""}
+<section class="card sec desc"><h2>Product description</h2>${longText ? `<p>${esc(longText)}</p>` : ""}</section>
+<section class="card sec"><h2>Specifications</h2><table class="spec"><tbody>${specs.map((r) => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join("")}</tbody></table></section>
+<section class="card sec" id="reviews"><h2>Customer reviews</h2>
+  <div id="rvBox">${st ? `<div class="rv-top"><div><div class="avg">${st.avg.toFixed(1)}<small> / 5</small></div><div class="rv-s">${stars(st.avg)}</div><small>${st.n} review${st.n > 1 ? "s" : ""}</small></div><div class="bars">${st.bars.map((c, i) => `<div><span>${5 - i} ★</span><i><b style="width:${Math.round(c / st.n * 100)}%"></b></i><span>${c}</span></div>`).join("")}</div></div>${reviewsHtml(mine)}` : `<p class="tax">No reviews yet. Bought this? Tell others what you think.</p>`}</div>
+  <a class="wr" href="/?review=${p.id}">✍ Write a review</a>
+</section>
+${others.length ? `<section class="card sec"><h2>You may also like</h2><div class="more">${others.map((o) => `<a href="/products/${slugify(o)}/"><img src="${esc(o._img || "/assets/placeholder.svg")}" alt="${esc(o.name)}" loading="lazy">${esc(o.name)}<br><b>${inr(o.price)}</b></a>`).join("")}</div></section>` : ""}
+</div>
+${inStock ? `<div class="sticky"><a class="btn add" href="/?add=${p.id}">Add to Cart</a><a class="btn buy" href="/?add=${p.id}&amp;buy=1">Buy Now</a></div>` : ""}
+<script>
+(function(){
+var imgs=${JSON.stringify(imgs)},i=0,m=document.getElementById("mainImg"),t=document.getElementById("thumbs");
+function show(n){i=(n+imgs.length)%imgs.length;m.src=imgs[i];[].forEach.call(t.children,function(b,k){b.classList.toggle("on",k===i)})}
+t.addEventListener("click",function(e){var b=e.target.closest("button");if(b)show(+b.dataset.i)});
+var pv=document.getElementById("prev"),nx=document.getElementById("next");if(pv){pv.onclick=function(){show(i-1)};nx.onclick=function(){show(i+1)}}
+var sx=null;m.parentNode.addEventListener("touchstart",function(e){sx=e.touches[0].clientX},{passive:true});
+m.parentNode.addEventListener("touchend",function(e){if(sx===null||imgs.length<2)return;var d=e.changedTouches[0].clientX-sx;sx=null;if(Math.abs(d)>40)show(i+(d<0?1:-1))},{passive:true});
+var hook=${JSON.stringify(hook || "")},name=${JSON.stringify(p.name)};
+if(hook){fetch(hook+"?action=reviews").then(function(r){return r.json()}).then(function(d){
+ var L=(d.reviews||[]).filter(function(r){return String(r.product||"").trim().toLowerCase()===name.trim().toLowerCase()});if(!L.length)return;
+ var n=L.length,avg=L.reduce(function(a,r){return a+Number(r.rating||0)},0)/n,bars=[5,4,3,2,1].map(function(s){return L.filter(function(r){return Number(r.rating)===s}).length});
+ function e(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+ function st(x){x=Math.round(x);return "★★★★★".slice(0,x)+"☆☆☆☆☆".slice(0,5-x)}
+ document.getElementById("rvBox").innerHTML='<div class="rv-top"><div><div class="avg">'+avg.toFixed(1)+'<small> / 5</small></div><div class="rv-s">'+st(avg)+'</div><small>'+n+' review'+(n>1?'s':'')+'</small></div><div class="bars">'+bars.map(function(c,k){return '<div><span>'+(5-k)+' ★</span><i><b style="width:'+Math.round(c/n*100)+'%"></b></i><span>'+c+'</span></div>'}).join("")+'</div></div>'+
+ L.slice(0,20).map(function(r){return '<article class="rv"><div class="rv-h"><b>'+e(r.name||"Customer")+'</b>'+(r.verified?'<span class="vp">✔ Verified purchase</span>':'')+'</div><div class="rv-s">'+st(r.rating)+'</div><p>'+e(r.comment)+'</p>'+(r.images||[]).map(function(u){return '<img class="rv-img" src="'+e(u)+'" alt="Customer photo" loading="lazy">'}).join("")+'<small>'+e(r.date)+'</small></article>'}).join("");
+}).catch(function(){})}
+})();
+</script>
 </body>
 </html>
 `;
@@ -185,6 +307,7 @@ function patchHome(products) {
   products = products.map((p) => Object.assign({}, p, { id: p.id }));
   console.log("Building " + products.length + " product page(s)");
   // clean old product pages
+  let previousUrls = {}; try { previousUrls = JSON.parse(read("products/index.json")); } catch (e) { /* first run */ }
   fs.rmSync(path.join(ROOT, "products"), { recursive: true, force: true });
   const imgMap = {};
   for (const p of products) {
@@ -192,10 +315,13 @@ function patchHome(products) {
     const list = (Array.isArray(p.images) && p.images.length ? p.images : [p.image]).filter(Boolean).slice(0, 4);
     const saved = [];
     const baseName = (seoFor(p) && seoFor(p).imageBase) || slug;
-    for (let i = 0; i < list.length; i++) saved.push(await saveImage(list[i], baseName + (i ? "-" + (i + 1) : "")));
+    for (let i = 0; i < list.length; i++) saved.push(await saveImage(list[i], baseName + (i ? "-" + (i + 1) : ""), p.id + "#" + i + "#" + list[i]));
     imgMap[p.id] = saved; p._img = saved[0] || "/assets/placeholder.svg";
   }
-  for (const p of products) write("products/" + slugify(p) + "/index.html", productPage(p, slugify(p), imgMap[p.id], products));
+  let reviews = [];
+  const hook = process.env.SEO_SHEET_URL || (local.config.sheetWebhookUrl || "").trim();
+  if (hook) { try { const d = await (await fetch(hook + "?action=reviews", { signal: AbortSignal.timeout(30000) })).json(); if (d && d.ok && Array.isArray(d.reviews)) reviews = d.reviews; } catch (e) { console.log("Reviews not loaded: " + e.message); } }
+  for (const p of products) write("products/" + slugify(p) + "/index.html", productPage(p, slugify(p), imgMap[p.id].length ? imgMap[p.id] : ["/assets/placeholder.svg"], products, reviews, hook));
   write("products/index.json", JSON.stringify(Object.fromEntries(products.map((p) => [String(p.id), "/products/" + slugify(p) + "/"]))) + "\n");
   patchHome(products);
   // remove photos that are no longer used, keep the manifest
@@ -210,5 +336,16 @@ function patchHome(products) {
     `  <url>\n    <loc>${SITE}/products/${slugify(p)}/</loc>\n    <lastmod>${today}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.8</priority>\n` +
     imgMap[p.id].filter((u) => u.startsWith("/")).map((u) => `    <image:image><image:loc>${esc(absUrl(u))}</image:loc><image:title>${esc(p.name)}</image:title></image:image>\n`).join("") + `  </url>`));
   write("sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${urls.join("\n")}\n</urlset>\n`);
+  // Tell Bing/Yandex (IndexNow) about NEW product pages. Google finds pages through the sitemap and Search Console.
+  try {
+    const key = require("crypto").createHash("sha1").update(SITE + "-indexnow").digest("hex").slice(0, 32);
+    write(key + ".txt", key);
+    const fresh = products.filter((p) => !previousUrls[String(p.id)] || previousUrls[String(p.id)] !== "/products/" + slugify(p) + "/").map((p) => SITE + "/products/" + slugify(p) + "/");
+    if (fresh.length && !process.env.SEO_NO_PING) {
+      const r = await fetch(process.env.INDEXNOW_URL || "https://api.indexnow.org/indexnow", { method: "POST", headers: { "Content-Type": "application/json" }, signal: AbortSignal.timeout(20000),
+        body: JSON.stringify({ host: "otakuoriginals.shop", key, keyLocation: SITE + "/" + key + ".txt", urlList: fresh }) });
+      console.log("IndexNow: told search engines about " + fresh.length + " new page(s) (status " + r.status + ")");
+    }
+  } catch (e) { console.log("IndexNow skipped: " + e.message); }
   console.log("Done.");
 })();
