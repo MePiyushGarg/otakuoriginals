@@ -445,6 +445,7 @@
           <div class="p-name">${esc(p.name)}</div>
           <div class="p-meta">${esc(p.category)}${p.badge ? " · " + esc(p.badge) : ""} · ${inr(p.price)}${p.originalPrice > p.price ? ` <s>${inr(p.originalPrice)}</s>` : ""} · ID ${p.id}</div>
           <div class="tags"><span class="badge ${p.inStock ? "green" : "red"}">${p.inStock ? "In stock" : "Out of stock"}</span>${p.active ? "" : '<span class="badge gray">Hidden</span>'}</div>
+          <div class="p-seo" data-seo="${p.id}"></div>
           <div class="p-link"><code>${esc(pageUrl(p))}</code> <button class="btn sm" data-copylink="${p.id}">Copy link</button> <a class="btn sm" href="${esc(pageUrl(p))}" target="_blank" rel="noopener">Open page</a> <span data-live="${p.id}"></span></div>
         </div>
         <div class="p-actions">
@@ -455,7 +456,19 @@
         </div>
       </div>`).join("") :
       `<div class="empty">No products yet. Tap “Add product” to add your first one.<br>Until then your website shows its sample product.</div>`;
-    checkLive();
+    checkLive(); paintSeo();
+  }
+  async function paintSeo() {                       // real Google numbers + what the SEO agent chose (public files on your site)
+    let rank = {}, seo = {};
+    try { const r = await fetch("/data/rank-history.json", { cache: "no-store" }); if (r.ok) rank = (await r.json()).products || {}; } catch (e) { /* none yet */ }
+    try { const r = await fetch("/data/seo-keywords.json", { cache: "no-store" }); if (r.ok) seo = (await r.json()).products || {}; } catch (e) { /* none yet */ }
+    for (const p of state.products) {
+      const el = document.querySelector('[data-seo="' + p.id + '"]'); if (!el) continue;
+      const c = (rank[p.id] || {}).current, s = seo[p.id] || {};
+      const kw = p.seoKeyword || s.primary;
+      const g = c ? (c.impressions ? "Google: position " + c.position + " · " + c.impressions + " views · " + c.clicks + " clicks (14 days)" : "Google: not shown yet") : "Google data: connects after Search Console is linked";
+      el.innerHTML = (kw ? "🔍 Keyword: <b>" + esc(kw) + "</b>" + (p.seoKeyword ? " (set by you)" : s.source === "ai" ? " (AI)" : " (auto)") + " · " : "") + esc(g) + (s.reason && !p.seoKeyword ? "<br><small>" + esc(s.reason) + "</small>" : "");
+    }
   }
   $("#productList").addEventListener("click", async (e) => {
     const t = e.target.closest("button"); if (!t) return;
@@ -591,7 +604,7 @@
       f.name.value = p.name; f.category.value = p.category; f.badge.value = p.badge || ""; syncOptButtons();
       f.price.value = p.price; f.originalPrice.value = p.originalPrice || "";
       f.description.value = p.description || ""; f.inStock.checked = !!p.inStock; f.active.checked = p.active !== false;
-      f.seoKeyword.value = p.seoKeyword || ""; f.seoTitle.value = p.seoTitle || ""; f.seoDescription.value = p.seoDescription || ""; f.seoText.value = p.seoText || ""; f.slug.value = p.slug || "";
+      f.seoKeyword.value = p.seoKeyword || ""; f.seoTitle.value = p.seoTitle || ""; f.seoDescription.value = p.seoDescription || ""; f.seoText.value = p.seoText || ""; f.slug.value = p.slug || ""; f.highlights.value = p.highlights || ""; f.specs.value = p.specs || "";
     }
     if (window.__seoUpd) window.__seoUpd();
     drawThumbs(); $("#productModal").hidden = false; document.body.style.overflow = "hidden";
@@ -694,8 +707,8 @@
         id: state.editing, name, category: f.category.value, badge: f.badge.value, price,
         originalPrice: Number(f.originalPrice.value) || 0, description: f.description.value.trim(),
         inStock: f.inStock.checked, active: f.active.checked, images: state.images,
-        seoKeyword: f.seoKeyword.value.trim(), seoTitle: f.seoTitle.value.trim(), seoDescription: f.seoDescription.value.trim(), seoText: f.seoText.value.trim(), slug: f.slug.value.trim() } });
-      if (d.ok) { closeForm(); toast("Product saved"); await loadAll(); }
+        seoKeyword: f.seoKeyword.value.trim(), seoTitle: f.seoTitle.value.trim(), seoDescription: f.seoDescription.value.trim(), seoText: f.seoText.value.trim(), slug: f.slug.value.trim(), highlights: f.highlights.value.trim(), specs: f.specs.value.trim() } });
+      if (d.ok) { closeForm(); toast(d.published ? "Product saved. Its Google page is being built (1-2 minutes)." : "Product saved"); await loadAll(); }
       else err.textContent = d.error || "Could not save.";
     } catch (x) { err.textContent = x.message; }
     btn.disabled = false; btn.textContent = "Save product";
