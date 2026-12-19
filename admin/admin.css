@@ -240,3 +240,6 @@ label { display: flex; flex-direction: column; gap: 5px; font-weight: 600; font-
 .p-link code { background: var(--soft); padding: 2px 6px; border-radius: 6px; word-break: break-all; }
 .p-link .live { color: #1b8a3a; font-weight: 600; }
 .p-link .wait { color: #b26a00; font-weight: 600; }
+
+.p-seo { font-size: 12px; color: var(--mut); margin-top: 4px; }
+.p-seo b { color: var(--ink); }
