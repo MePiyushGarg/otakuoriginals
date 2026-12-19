@@ -5,6 +5,9 @@ on:
     - cron: "30 0,12 * * *"   # 6:00 AM and 6:00 PM India time
 permissions:
   contents: write
+concurrency:
+  group: seo-agent
+  cancel-in-progress: false
 jobs:
   seo:
     runs-on: ubuntu-latest
@@ -13,8 +16,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Find best keywords
+      - name: Read Google Search Console numbers (skipped if not set up)
+        run: node tools/rank-check.js
+        continue-on-error: true
+        env:
+          GSC_SERVICE_ACCOUNT: ${{ secrets.GSC_SERVICE_ACCOUNT }}
+      - name: Find best keywords and write SEO text
         run: node tools/seo-agent.js
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       - name: Build pages, images and sitemap
         run: node tools/build-seo.js
       - name: Save changes
@@ -22,4 +32,4 @@ jobs:
           git config user.name "OtakuOriginals SEO agent"
           git config user.email "actions@users.noreply.github.com"
           git add -A
-          git diff --cached --quiet || (git commit -m "SEO agent: update keywords, pages and sitemap" && git push)
+          git diff --cached --quiet || (git commit -m "SEO agent: update keywords, pages and sitemap" && git pull --rebase -q && git push)
