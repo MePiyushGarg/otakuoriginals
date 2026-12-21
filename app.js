@@ -147,6 +147,7 @@
             ${off ? `<span class="old">${inr(p.originalPrice)}</span>` : ""}
           </div>
         </div>
+        <button type="button" class="room-link" data-room="${p.id}">📷 See it in your space</button>
         ${p.inStock ? `<button class="btn btn-ghost" data-add="${p.id}">Add to Cart</button>`
           : STORE_CONFIG.sheetWebhookUrl ? `<button class="btn btn-ghost" data-notify="${p.id}">🔔 Notify me</button>` : `<button class="btn btn-ghost" disabled>Sold Out</button>`}
       </article>`;
@@ -230,7 +231,7 @@
   function computeTotals() {
     const subtotal = cartSubtotal();
     let discount = 0, giftTier = null;
-    let freeShip = STORE_CONFIG.freeDelivery !== false && subtotal > 0;
+    let freeShip = false;
     if (subtotal > 0) {
       TIERS.forEach((o) => {
         if (subtotal >= o.min) {
@@ -249,7 +250,12 @@
     }
     discount = Math.min(subtotal, discount + dl.reduce((s, x) => s + x.amount, 0));
     const codeUsed = dl.some((x) => x.code) ? state.voucher.code : "";
-    return { subtotal, discount, discountLines: dl, codeUsed, freeShip, giftTier, next, total: Math.max(subtotal - discount, 0) };
+    const goods = Math.max(subtotal - discount, 0);
+    const lim = STORE_CONFIG.freeDeliveryAbove || 0;
+    if (lim > 0 && goods >= lim) freeShip = true;
+    const delivery = subtotal > 0 && !freeShip ? (STORE_CONFIG.shippingCharge || 0) : 0;
+    const packaging = subtotal > 0 ? (STORE_CONFIG.packagingCharge || 0) : 0;
+    return { subtotal, discount, discountLines: dl, codeUsed, freeShip, giftTier, next, goods, delivery, packaging, total: goods + delivery + packaging };
   }
   const unlockedCount = () => TIERS.filter((o) => cartSubtotal() >= o.min).length;
 
@@ -322,7 +328,7 @@
       </div>`).join("");
   }
 
-  /* ---------- Payment: UPI (extra discount) or Cash on Delivery ---------- */
+  /* ---------- Payment: UPI ---------- */
   const upiDiscountAmount = (total) => Math.round(total * (STORE_CONFIG.upiDiscountPercent || 0) / 100);
   function payInfo(method, t) {
     t = t || computeTotals();
@@ -339,9 +345,7 @@
     upi.disabled = !upiOk; cod.disabled = !codOk;
     $("#optUpi").classList.toggle("off", !upiOk); $("#optCod").classList.toggle("off", !codOk);
     $("#optCod").hidden = !codOk;
-    const pct = STORE_CONFIG.upiDiscountPercent || 0;
-    $("#upiTag").hidden = !(pct > 0 && upiOk);
-    $("#upiTag").textContent = "Extra " + pct + "% OFF";
+    $("#upiTag").hidden = true;
     if ((upi.checked && !upiOk) && codOk) cod.checked = true;
     if ((cod.checked && !codOk) && upiOk) upi.checked = true;
     $("#placeBtn").textContent = selectedMethod() === "COD" ? "Place Order (Cash on Delivery)" : "Continue to UPI Payment";
@@ -353,7 +357,8 @@
       `<div class="row"><span>Items (${cartCountTotal()})</span><span>${inr(t.subtotal)}</span></div>` +
       (t.discountLines.length ? t.discountLines.map((x) => `<div class="row ok"><span>${esc(x.title)}</span><span>-${inr(x.amount)}</span></div>`).join("") : (t.discount ? `<div class="row ok"><span>Offer discount</span><span>-${inr(t.discount)}</span></div>` : "")) +
       (pi.upiDiscount ? `<div class="row ok"><span>UPI discount (${pct}%)</span><span>-${inr(pi.upiDiscount)}</span></div>` : "") +
-      `<div class="row"><span>Delivery</span><span class="${t.freeShip ? "ok" : ""}">${t.freeShip ? "FREE" : "Confirmed at verification"}</span></div>` +
+      `<div class="row"><span>Delivery</span><span class="${t.freeShip ? "ok" : ""}">${t.freeShip ? "FREE" : inr(t.delivery)}</span></div>` +
+      (t.packaging ? `<div class="row"><span>Packaging</span><span>${inr(t.packaging)}</span></div>` : "") +
       (gifts.length ? `<div class="row ok"><span>Free gifts</span><span>${esc(gifts.join(" + "))}</span></div>` : "") +
       `<div class="row total"><span>${m === "COD" ? "To pay on delivery" : "To pay by UPI"}</span><span>${inr(pi.payable)}</span></div>`;
     syncPayUI();
@@ -432,6 +437,8 @@
       } catch (e) { /* ignore */ }
     }
   }
+
+  // Minimum order value (items total, before discounts). Change 499 here, or set minOrder in settings.js. Use 0 for no minimum.
   const MIN_ORDER = typeof STORE_CONFIG.minOrder === "number" ? STORE_CONFIG.minOrder : 499;
   const belowMin = () => MIN_ORDER > 0 && cartSubtotal() > 0 && cartSubtotal() < MIN_ORDER;
   function renderCart() {
@@ -442,19 +449,16 @@
     $("#discRow").hidden = !t.discount;
     $("#cartDiscount").textContent = "-" + inr(t.discount);
     renderCodeBox(t, lines.length > 0);
-    $("#shipVal").textContent = lines.length === 0 ? "—" : (t.freeShip ? "FREE 🎉" : "At verification");
-    $("#shippingNote").textContent = t.freeShip ? "Free delivery on every order." : "Shipping: " + STORE_CONFIG.shippingText;
-    const hint = $("#upiHint"), pct = STORE_CONFIG.upiDiscountPercent || 0;
-    if (lines.length && pct > 0 && STORE_CONFIG.upiId) {
-      const save = upiDiscountAmount(t.total);
-      hint.hidden = false;
-      hint.innerHTML = `⚡ Pay by UPI at checkout and save an extra <b>${inr(save)}</b> (${pct}% off) → <b>${inr(t.total - save)}</b>`;
-    } else hint.hidden = true;
+    $("#shipVal").textContent = lines.length === 0 ? "—" : (t.freeShip ? "FREE 🎉" : inr(t.delivery));
+    const pk = $("#packVal"); if (pk) pk.textContent = lines.length === 0 ? "—" : inr(t.packaging);
+    const lim = STORE_CONFIG.freeDeliveryAbove || 0, left = lim - t.goods;
+    $("#shippingNote").textContent = t.freeShip ? "You get free delivery on this order." : (lim > 0 && t.subtotal > 0 && left > 0 ? "Add " + inr(left) + " more for FREE delivery (orders of " + inr(lim) + "+)." : "Shipping: " + STORE_CONFIG.shippingText);
+    const hint = $("#upiHint"); if (hint) hint.hidden = true;
     const gifts = pickGifts(t.giftTier);
     $("#giftRow").hidden = !t.giftTier;
     if (t.giftTier) $("#giftRow").innerHTML = "🎁 <b>Free gift:</b> " + esc(giftSummary(t.giftTier)) + " (picked at random when you order)";
     $("#cartTotal").textContent = inr(t.total);
-        const mn = $("#minNote"), short = MIN_ORDER > 0 && t.subtotal > 0 && t.subtotal < MIN_ORDER;
+    const mn = $("#minNote"), short = MIN_ORDER > 0 && t.subtotal > 0 && t.subtotal < MIN_ORDER;
     if (mn) { mn.hidden = !short; if (short) mn.innerHTML = `Minimum order is <b>${inr(MIN_ORDER)}</b>. Add <b>${inr(MIN_ORDER - t.subtotal)}</b> more to continue.`; }
     $("#checkoutBtn").disabled = lines.length === 0 || short;
     renderProgress(t);
@@ -509,6 +513,7 @@
         <p class="muted" style="margin:0">${esc(p.description)}</p>
         ${p.inStock ? `<button class="btn btn-primary block" data-add="${p.id}" data-closeqv>Add to Cart</button>`
           : STORE_CONFIG.sheetWebhookUrl ? `<button class="btn btn-primary block" data-notify="${p.id}">🔔 Notify me when it is back</button>` : `<button class="btn btn-primary block" disabled>Sold Out</button>`}
+        <button type="button" class="btn btn-ghost block" data-room="${p.id}">📷 See it in your space</button>
         <button type="button" class="btn btn-ghost block wish-text" data-wish="${p.id}" aria-pressed="false">♥ Save to wishlist</button>
       </div>`;
     state.gallery = { imgs: galleryImages(p), i: 0 };
@@ -555,11 +560,11 @@
       <p>We deliver across India through trusted courier partners.</p>
       <ul>
         <li>Every order is stock-verified by our team before packing.</li>
-        <li>Delivery is free on every order.</li>
+        <li>Delivery costs Rs 150 and packaging Rs 50 per order. Delivery is free on orders of Rs 2500 or more (packaging is still charged).</li>
         <li>Orders are typically dispatched within 2–4 working days after you approve.</li>
         <li>Delivery usually takes 4–8 working days depending on your location.</li>
         <li>Tracking details are shared on WhatsApp once your order ships.</li>
-        <li>Payment: pay by UPI (extra 5% off) or choose Cash on Delivery.</li>
+        <li>Payment: pay by UPI (scan the QR code or use any UPI app).</li>
       </ul>
       <p class="muted">Timelines are estimates and may vary due to courier delays or remote pincodes.</p>`,
     returns: `
@@ -595,9 +600,9 @@
       <ul>
         <li><strong>Orders:</strong> placing an order is a request to buy. It becomes confirmed after we verify your payment and stock. If any item is unavailable we will tell you and refund any UPI payment for it.</li>
         <li><strong>Prices:</strong> all prices are in Indian Rupees (₹). We may correct pricing or stock errors and will tell you before packing.</li>
-        <li><strong>Payment:</strong> you can pay by UPI (scan the QR code or use your UPI app) and get an extra 5% off, or choose Cash on Delivery, which does not get the UPI discount. If an item turns out to be unavailable, we refund any UPI payment for it in full.</li>
+        <li><strong>Payment:</strong> you can pay by UPI (scan the QR code or use your UPI app). Cash on Delivery is not available. If an item turns out to be unavailable, we refund any UPI payment for it in full.</li>
         <li><strong>Products:</strong> we currently sell general anime-inspired merchandise. Items are not official licensed products unless the product page says so. Photos are for illustration and small colour or finish differences can occur.</li>
-        <li><strong>Offers:</strong> delivery is free on every order, and paying by UPI gives an extra discount (not on Cash on Delivery). We may change or end offers at any time.</li>
+        <li><strong>Offers:</strong> delivery is free on orders of Rs 2500 or more. We may change or end offers at any time.</li>
         <li><strong>Shipping and returns:</strong> please read our Shipping Policy and Return Policy.</li>
         <li><strong>Reviews:</strong> by submitting a review or photo you allow us to display it on this site. We may remove content that is abusive, unrelated or unsafe.</li>
         <li><strong>Liability:</strong> to the extent allowed by law, our liability for any order is limited to the amount paid for that order.</li>
@@ -646,7 +651,7 @@
   function buildOrderText(orderId, data, extra = {}) {
     const lines = cartLines();
     const t = computeTotals();
-    const method = extra.method || data.payMethod || "COD", pi = payInfo(method, t), pct = STORE_CONFIG.upiDiscountPercent || 0;
+    const method = extra.method || data.payMethod || "UPI", pi = payInfo(method, t), pct = STORE_CONFIG.upiDiscountPercent || 0;
     const gifts = pickGifts(t.giftTier);
     const items = lines.map((l, i) => `${i + 1}. ${l.name}\n   ${l.qty} x ${inr(l.price)} = ${inr(l.price * l.qty)}`).join("\n");
     return [
@@ -659,7 +664,8 @@
       `*Subtotal:* ${inr(t.subtotal)}`,
       ...(t.discount ? [`*Discount${t.codeUsed ? " (code " + t.codeUsed + ")" : ""}:* -${inr(t.discount)}`] : []),
       ...(pi.upiDiscount ? [`*UPI Discount (${pct}%):* -${inr(pi.upiDiscount)}`] : []),
-      `*Delivery:* ${t.freeShip ? "FREE" : STORE_CONFIG.shippingText}`,
+      `*Delivery:* ${t.freeShip ? "FREE" : inr(t.delivery)}`,
+      `*Packaging:* ${inr(t.packaging)}`,
       ...(gifts.length ? [`*Free Gifts:* ${gifts.join(" + ")}`] : []),
       `*Total:* ${inr(pi.payable)}`,
       method === "COD"
@@ -722,7 +728,7 @@
       pincode: (data.pincode || "").trim(), note: (data.note || "").trim(),
       items: cartLines().map((l) => l.name + " x" + l.qty + " (" + inr(l.price * l.qty) + ")").join("; "),
       itemCount: cartCountTotal(), subtotal: t.subtotal, discount: t.discount, discountCode: t.codeUsed, upiDiscount: pi.upiDiscount,
-      delivery: t.freeShip ? "FREE" : "Confirmed at verification", gifts: gifts.join(" + "), total: pi.payable,
+      delivery: (t.freeShip ? "FREE" : inr(t.delivery)) + " + " + inr(t.packaging) + " packaging", gifts: gifts.join(" + "), total: pi.payable,
       paymentMethod: method === "COD" ? "COD" : "UPI", utr: (extra.utr || "").trim(),
       page: location.origin + location.pathname
     });
@@ -762,10 +768,10 @@
     proceedOrder(form);
   }
   function proceedOrder(form) {
-         if (belowMin()) { toast("Minimum order is " + inr(MIN_ORDER) + ". Please add more items."); return; }
+    if (belowMin()) { toast("Minimum order is " + inr(MIN_ORDER) + ". Please add more items."); return; }
     const orderId = ensureOrderId(), data = getFormData(form), method = data.payMethod === "COD" ? "COD" : "UPI";
     if (method === "UPI") {
-      if (!STORE_CONFIG.upiId) { toast("UPI is not available right now. Please choose Cash on Delivery."); return; }
+      if (!STORE_CONFIG.upiId) { toast("UPI is not available right now. Please try again later or message us on WhatsApp."); return; }
       openPayment(orderId, data);
       return;
     }
@@ -817,7 +823,7 @@
     try { qr = window.OOQR ? window.OOQR.svg(link, { size: 240, label: "UPI payment QR code for " + inr(pi.payable) }) : ""; } catch (err) { qr = ""; }
     $("#payContent").innerHTML = `
       <h3>Pay ${inr(pi.payable)} by UPI</h3>
-      <p class="muted small">Order ${esc(orderId)}${pi.upiDiscount ? ` · includes your extra ${pct}% UPI discount (−${inr(pi.upiDiscount)})` : ""}</p>
+      <p class="muted small">Order ${esc(orderId)}</p>
       <a class="btn btn-primary block" href="${esc(link)}" id="payOpen">Pay ${inr(pi.payable)} with UPI app</a>
       <p class="pay-steps">Opens GPay, PhonePe, Paytm or any UPI app on your phone with the amount filled in.</p>
       <p class="pay-steps"><b>On a computer?</b> Scan this QR with any UPI app:</p>
@@ -944,7 +950,7 @@
     $("#checkoutBtn").addEventListener("click", () => {
       pruneCart();
       if (cartLines().length === 0) return;
-             if (belowMin()) { toast("Minimum order is " + inr(MIN_ORDER) + ". Please add more items."); return; }
+      if (belowMin()) { toast("Minimum order is " + inr(MIN_ORDER) + ". Please add more items."); return; }
       const go = () => {
         renderCheckoutSummary();
         ensureOrderId();

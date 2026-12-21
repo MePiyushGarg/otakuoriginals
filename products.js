@@ -15,11 +15,13 @@ const STORE_CONFIG = {
   youtube: "https://youtube.com",              // TODO: paste your exact YouTube channel link here later
 
   // Delivery & payments
-  freeDelivery: true,                          // true = free delivery on EVERY order
-  shippingText: "FREE delivery on every order",
-  codEnabled: true,                            // Cash on Delivery on/off
-  upiDiscountPercent: 5,                       // extra % off when paying by UPI (not on COD). Set 0 to turn off
-  paymentText: "Pay by UPI (extra 5% off) or Cash on Delivery.",
+  shippingCharge: 150,                         // delivery charge in Rs on every order
+  packagingCharge: 50,                         // packaging charge in Rs on every order
+  freeDeliveryAbove: 2500,                     // delivery becomes FREE when the order (after discounts) is Rs 2500 or more. Packaging is still charged. 0 = never free
+  shippingText: "Rs 150 delivery + Rs 50 packaging (delivery FREE on orders of Rs 2500 or more)",
+  codEnabled: false,                           // Cash on Delivery on/off (off: UPI only)
+  upiDiscountPercent: 0,                       // instant % off when paying by UPI
+  paymentText: "Pay by UPI.",
   trackingText: "Tracking details are shared on WhatsApp as soon as your order ships.",
 
   // Set in settings.js: sheetWebhookUrl, upiId, upiName
@@ -33,14 +35,13 @@ const STORE_CONFIG = {
    - "min" is the cart subtotal needed (offer applies at that amount or more).
    - discount: flat ₹ off | gift: items added free.
    - If several tiers are met: biggest discount wins and the highest tier's gift is given.
-   - Free delivery on every order is controlled by freeDelivery above.
+   - Delivery, packaging and the free-delivery limit are set by shippingCharge, packagingCharge and freeDeliveryAbove above.
    ===================================================================== */
 const OFFERS = [];   // no cart-value offers right now (add tiers here later if you want them)
 
 /* Offers that are not based on cart value (shown in the offers section and ticker only) */
 const BONUS_OFFERS = [
-  { label: "Every order", title: "Free Delivery", desc: "Free delivery on every order, anywhere in India. No minimum." },
-  { label: "Pay by UPI", title: "Extra 5% OFF", desc: "Get an extra 5% off your total when you pay by UPI. Not applicable on Cash on Delivery." }
+  { label: "Orders of Rs 2500+", title: "Free Delivery", desc: "Delivery is free on orders of Rs 2500 or more, anywhere in India. (Rs 150 delivery below that, plus Rs 50 packaging on every order.)" },
 ];
 
 /* Free gifts are picked at random from these lists when an order is placed.
@@ -78,19 +79,16 @@ const PRODUCTS = [
    ===================================================================== */
 const FAQS = [
   { q: "How does ordering work?",
-    a: "Add products to your cart, enter your delivery details and choose UPI or Cash on Delivery. After your order is placed, our team checks it and contacts you with delivery information.",
+    a: "Add products to your cart, enter your delivery details and pay by UPI. After your order is placed, our team checks it and contacts you with delivery information.",
     keys: ["how to order", "how do i order", "how can i order", "place an order", "place order", "ordering", "how do i buy", "how to buy", "buy", "purchase", "process"] },
   { q: "Which payment methods do you accept?",
-    a: "You can pay by UPI (scan the QR code or open your UPI app) or choose Cash on Delivery. UPI payments get an extra 5% off.",
+    a: "You can pay by UPI (scan the QR code or open your UPI app). Cash on Delivery is not available.",
     keys: ["pay", "payment", "upi", "cod", "cash", "cash on delivery", "gpay", "phonepe", "paytm", "card", "qr"] },
-  { q: "What is the UPI discount?",
-    a: "Pay by UPI and get an extra 5% off your order total. The 5% UPI discount is not available on Cash on Delivery orders.",
-    keys: ["upi discount", "upi offer", "extra 5", "5 percent", "cashback", "upi off"] },
   { q: "How long does delivery take?",
     a: "Orders are usually dispatched within 2-4 working days after confirmation, and delivery takes about 4-8 working days depending on your location.",
     keys: ["delivery time", "how long", "days", "time", "long", "arrive", "when", "dispatch", "shipped"] },
   { q: "What are the shipping charges?",
-    a: "Delivery is free on every order, anywhere in India. There is no minimum order value.",
+    a: "Delivery is Rs 150 per order and packaging is Rs 50. Delivery becomes free on orders of Rs 2500 or more (packaging is still Rs 50).",
     keys: ["shipping", "charge", "free delivery", "free shipping", "cost", "fee", "delivery charge"] },
   { q: "How can I track my order?",
     a: "Once your order ships, we send the courier tracking details on the same WhatsApp number you ordered with.",
@@ -99,7 +97,7 @@ const FAQS = [
     a: "We will tell you on WhatsApp right away. If you already paid by UPI for an item we cannot supply, the full amount for that item is refunded to your UPI ID.",
     keys: ["stock", "out of stock", "unavailable", "available", "sold"] },
   { q: "What are the auto offers?",
-    a: "Delivery is free on every order, and you get an extra 5% off when you pay by UPI (not on Cash on Delivery). Watch the Offers section and our Instagram for discount codes",
+    a: "Delivery is free on orders of Rs 2500 or more (Rs 150 below that, plus Rs 50 packaging). Watch the Offers section and our Instagram for discount codes",
     keys: ["offer", "discount", "gift", "free", "coupon", "deal", "reward", "code", "voucher", "promo", "promo code"] },
   { q: "Can I return or replace a product?",
     a: "Yes, if an item arrives damaged, defective or wrong. Message us on WhatsApp within 48 hours of delivery with an unboxing video or clear photos.",
