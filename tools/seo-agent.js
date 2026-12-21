@@ -99,15 +99,15 @@ async function research(p) {
 function fitTitle(name, primary, variant, price) {
   const v = variant || 0;
   const tryList = v % 2 === 1
-    ? ["Buy " + name + " Online India" + (price ? " - Rs " + price : ""), "Buy " + name + " Online | Free Delivery", name + " | Buy Online India", name]
+    ? ["Buy " + name + " Online India" + (price ? " - Rs " + price : ""), "Buy " + name + " Online | Fast Delivery", name + " | Buy Online India", name]
     : [name + " | " + titleCase(primary), name + " | Buy Online India", name];
   return (tryList.find((t) => t.length <= 60) || name).replace(/\s+/g, " ");
 }
 function fitDesc(p, primary, secondary, variant) {
   const base = String(p.description || "").replace(/\s+/g, " ").trim().replace(/\.$/, "");
   const parts = (variant || 0) % 2 === 1
-    ? [p.name + " - Rs " + p.price + ", free delivery all over India", base, "Pay by UPI (extra 5% off) or Cash on Delivery", secondary[0] ? "Shop " + secondary[0] : ""].filter(Boolean)
-    : ["Buy " + p.name + " online in India", base, secondary[0] ? "Shop " + secondary[0] : "", "Free delivery, UPI & Cash on Delivery"].filter(Boolean);
+    ? [p.name + " - Rs " + p.price + ", delivery all over India", base, "Pay securely by UPI", secondary[0] ? "Shop " + secondary[0] : ""].filter(Boolean)
+    : ["Buy " + p.name + " online in India", base, secondary[0] ? "Shop " + secondary[0] : "", "Delivery across India, UPI"].filter(Boolean);
   let d = ""; for (const x of parts) { const next = (d ? d + ". " : "") + x; if (next.length > 155) break; d = next; }
   return d + ".";
 }
@@ -120,8 +120,8 @@ function pageText(p, primary) {
   const parts = [];
   if (base) parts.push(/[.!?]$/.test(base) ? base : base + ".");
   parts.push(p.name + " is " + (/^[aeiou]/.test(kind) ? "an " : "a ") + kind + " you can buy online in India from OtakuOriginals.");
-  if (!base.toLowerCase().includes(primary)) parts.push("Looking for " + primary + "? Order today with free delivery across India.");
-  parts.push("Pay by UPI for an extra 5% off, or choose Cash on Delivery.");
+  if (!base.toLowerCase().includes(primary)) parts.push("Looking for " + primary + "? Order today with delivery across India.");
+  parts.push("Pay securely by UPI.");
   return parts.join(" ");
 }
 
@@ -132,7 +132,7 @@ async function aiWrite(p, primary, secondary, perf) {
   if (!GEMINI_KEY) return null;
   const facts = { name: p.name, category: p.category, price: p.price, mrp: p.originalPrice || null, description: p.description || "", highlights: p.highlights || "", specs: p.specs || "" };
   const prompt = [
-    "You write SEO text for an Indian online store (OtakuOriginals, anime merchandise, free delivery in India, UPI or Cash on Delivery).",
+    "You write SEO text for an Indian online store (OtakuOriginals, anime merchandise, delivery in India, UPI).",
     "PRODUCT FACTS (the ONLY facts you may use): " + JSON.stringify(facts),
     "TARGET KEYWORD: " + primary + ". Other related searches: " + secondary.join("; ") + ".",
     perf ? "GOOGLE DATA for this page (last 14 days): " + JSON.stringify({ impressions: perf.impressions, clicks: perf.clicks, position: perf.position, topQueries: (perf.queries || []).slice(0, 8) }) + ". Improve the wording to do better for these real searches." : "",
