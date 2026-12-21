@@ -90,7 +90,7 @@ function productJsonLd(p, url, imgs) {
       "availability": p.inStock === false ? "https://schema.org/OutOfStock" : "https://schema.org/InStock",
       "itemCondition": "https://schema.org/NewCondition",
       "seller": { "@type": "Organization", "name": "OtakuOriginals" },
-      "shippingDetails": { "@type": "OfferShippingDetails", "shippingRate": { "@type": "MonetaryAmount", "value": "0", "currency": "INR" }, "shippingDestination": { "@type": "DefinedRegion", "addressCountry": "IN" },
+      "shippingDetails": { "@type": "OfferShippingDetails", "shippingRate": { "@type": "MonetaryAmount", "value": "150", "currency": "INR" }, "shippingDestination": { "@type": "DefinedRegion", "addressCountry": "IN" },
         "deliveryTime": { "@type": "ShippingDeliveryTime", "handlingTime": { "@type": "QuantitativeValue", "minValue": 2, "maxValue": 4, "unitCode": "DAY" }, "transitTime": { "@type": "QuantitativeValue", "minValue": 4, "maxValue": 8, "unitCode": "DAY" } } },
       "hasMerchantReturnPolicy": { "@type": "MerchantReturnPolicy", "applicableCountry": "IN", "returnPolicyCategory": "https://schema.org/MerchantReturnFiniteReturnWindow", "merchantReturnDays": 2, "returnMethod": "https://schema.org/ReturnByMail", "returnFees": "https://schema.org/FreeReturn" }
     }
@@ -107,7 +107,7 @@ function parseSpecs(p) {
   if (m && !has("size") && !has("height")) rows.unshift(["Size", m[1] + " " + m[2].toLowerCase().replace(/^in$/, "inch")]);
   const A3 = String(p.name).match(/\b(A[2-5])\b/); if (A3 && !has("paper size") && !has("size")) rows.unshift(["Paper size", A3[1]]);
   if (!has("category")) rows.push(["Category", p.category]);
-  rows.push(["Brand", "OtakuOriginals"], ["Sold by", "OtakuOriginals, Patiala, India"], ["Delivery", "Free, all over India"]);
+  rows.push(["Brand", "OtakuOriginals"], ["Sold by", "OtakuOriginals, Patiala, India"], ["Delivery", "Rs 150 + Rs 50 packaging (free delivery on Rs 2500+)"]);
   return rows;
 }
 function reviewStats(list) {
@@ -126,7 +126,7 @@ function productPage(p, slug, imgs, all, reviews, hook) {
   const url = SITE + "/products/" + slug + "/";
   const off = p.originalPrice > p.price ? Math.round((p.originalPrice - p.price) / p.originalPrice * 100) : 0;
   const title = ((seo && seo.seoTitle) || (p.name + " | Buy Online in India")) + " | OtakuOriginals";
-  const desc = (seo && seo.metaDescription) || (p.name + " (" + p.category + "). " + (p.description || "") + " Free delivery across India. Pay by UPI or Cash on Delivery.").replace(/\s+/g, " ").slice(0, 158);
+  const desc = (seo && seo.metaDescription) || (p.name + " (" + p.category + "). " + (p.description || "") + " Delivery across India, free on orders of Rs 2500+. Pay securely by UPI.").replace(/\s+/g, " ").slice(0, 158);
   const specs = parseSpecs(p), highlights = parseLines(p.highlights || (seo && seo.highlights));
   const mine = reviews.filter((r) => String(r.product || "").trim().toLowerCase() === String(p.name).trim().toLowerCase());
   const st = reviewStats(mine);
@@ -175,11 +175,11 @@ a{color:inherit;text-decoration:none}button{font:inherit;cursor:pointer;border:0
 .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:20px}
 .top{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:28px;align-items:start}
 .gal{display:grid;grid-template-columns:68px 1fr;gap:12px;position:sticky;top:76px}
-.thumbs{display:flex;flex-direction:column;gap:8px;max-height:460px;overflow:auto}
-.thumbs button{width:62px;height:62px;border:2px solid var(--line);border-radius:8px;overflow:hidden;background:#fff;padding:0}
-.thumbs button.on{border-color:var(--red)}.thumbs img{width:100%;height:100%;object-fit:cover}
-.main{position:relative;border:1px solid var(--line);border-radius:10px;background:#fff;aspect-ratio:1/1;max-height:460px;display:grid;place-items:center;overflow:hidden}
-.main img{max-width:100%;max-height:100%;object-fit:contain}
+.thumbs{display:flex;flex-direction:column;gap:8px;max-height:82vh;overflow:auto}
+.thumbs button{width:62px;height:62px;border:2px solid var(--line);border-radius:8px;overflow:hidden;background:#fff;padding:0;flex:0 0 auto}
+.thumbs button.on{border-color:var(--red)}.thumbs img{width:100%;height:100%;object-fit:contain}
+.main{position:relative;border:1px solid var(--line);border-radius:10px;background:#fff;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.main img{display:block;width:100%;height:auto;max-height:82vh;object-fit:contain}
 .nav{position:absolute;top:50%;transform:translateY(-50%);width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.92);box-shadow:0 1px 6px rgba(0,0,0,.25);font-size:1.2rem}
 .nav.p{left:8px}.nav.n{right:8px}
 .info h1{font-size:1.45rem;line-height:1.3;font-weight:600}
@@ -214,7 +214,7 @@ table.spec td:first-child{width:38%;background:#f7f7f8;color:var(--mut);font-wei
 .more a{border:1px solid var(--line);border-radius:10px;padding:10px;background:#fff;font-size:.88rem}.more img{width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:8px;margin-bottom:6px}
 .sticky{display:none;position:fixed;left:0;right:0;bottom:0;z-index:40;background:#fff;border-top:1px solid var(--line);padding:10px 12px;gap:10px;box-shadow:0 -4px 14px rgba(0,0,0,.08)}
 .sticky .btn{min-width:0;padding:12px 10px}
-@media(max-width:820px){.top{grid-template-columns:1fr}.gal{position:static;grid-template-columns:1fr}.thumbs{flex-direction:row;order:2;max-height:none}.main{max-height:380px}.sticky{display:flex}.cta .btn.add,.cta .btn.buy{display:none}.rv-top{grid-template-columns:1fr}.info h1{font-size:1.2rem}}
+@media(max-width:820px){.top{grid-template-columns:1fr}.gal{position:static;grid-template-columns:1fr}.thumbs{flex-direction:row;order:2;max-height:none}.sticky{display:flex}.cta .btn.add,.cta .btn.buy{display:none}.rv-top{grid-template-columns:1fr}.info h1{font-size:1.2rem}}
 </style>
 <script type="application/ld+json">${JSON.stringify(ld)}</script>
 <script type="application/ld+json">${JSON.stringify(crumbs)}</script>
@@ -226,22 +226,22 @@ table.spec td:first-child{width:38%;background:#f7f7f8;color:var(--mut);font-wei
 <div class="card top">
   <div class="gal">
     <div class="thumbs" id="thumbs">${imgs.map((u, i) => `<button type="button" class="${i ? "" : "on"}" data-i="${i}" aria-label="Photo ${i + 1}"><img src="${esc(u)}" alt="${alt(i)}" loading="${i ? "lazy" : "eager"}"></button>`).join("")}</div>
-    <div class="main"><img id="mainImg" src="${esc(first)}" alt="${alt(0)}" width="600" height="600">${imgs.length > 1 ? '<button class="nav p" id="prev" aria-label="Previous photo">‹</button><button class="nav n" id="next" aria-label="Next photo">›</button>' : ""}</div>
+    <div class="main"><img id="mainImg" src="${esc(first)}" alt="${alt(0)}">${imgs.length > 1 ? '<button class="nav p" id="prev" aria-label="Previous photo">‹</button><button class="nav n" id="next" aria-label="Next photo">›</button>' : ""}</div>
   </div>
   <div class="info">
     <span class="tax">${esc(p.category)}${p.badge ? " · " + esc(p.badge) : ""}</span>
     <h1>${esc(p.name)}</h1>
     ${st ? `<div class="rate"><span class="pill">${st.avg.toFixed(1)} ★</span><a href="#reviews">${st.n} rating${st.n > 1 ? "s" : ""} &amp; reviews</a></div>` : `<div class="rate"><a href="#reviews">Be the first to review</a></div>`}
     <div class="price"><b>${inr(p.price)}</b>${off ? `<s>${inr(p.originalPrice)}</s><span class="off">${off}% off</span>` : ""}</div>
-    <div class="tax">Inclusive of all taxes · Free delivery</div>
-    <div class="box"><h3>Available offers</h3><ul><li><b>Free delivery</b> on every order, anywhere in India</li><li><b>Extra 5% off</b> when you pay by UPI</li><li>Cash on Delivery available</li></ul></div>
+    <div class="tax">Inclusive of all taxes · Delivery ₹150 + ₹50 packaging, FREE delivery on orders ₹2500+</div>
+    <div class="box"><h3>Available offers</h3><ul><li><b>Free delivery</b> on orders of ₹2500 or more, anywhere in India</li><li>Secure payment by UPI</li></ul></div>
     <div class="stock ${inStock ? "in" : "out"}">${inStock ? "In stock" : "Currently out of stock"}</div>
     <div class="tax">Dispatched in 2-4 working days · Delivered in about 4-8 working days · Sold by OtakuOriginals</div>
     <div class="cta">
       ${inStock ? `<a class="btn add" href="/?add=${p.id}">Add to Cart</a><a class="btn buy" href="/?add=${p.id}&amp;buy=1">Buy Now</a>` : ""}
       <a class="btn wa" href="${wa}" rel="noopener">${inStock ? "Ask on WhatsApp" : "Ask when it is back"}</a>
     </div>
-    <div class="trust"><div><b>Free delivery</b>All over India</div><div><b>48-hr help</b>Damaged / wrong item</div><div><b>Secure UPI</b>or Cash on Delivery</div></div>
+    <div class="trust"><div><b>Pan-India</b>Free delivery ₹2500+</div><div><b>48-hr help</b>Damaged / wrong item</div><div><b>Secure UPI</b>Pay by any UPI app</div></div>
   </div>
 </div>
 ${highlights.length ? `<section class="card sec"><h2>About this item</h2><ul class="hl">${highlights.map((h) => `<li>${esc(h)}</li>`).join("")}</ul></section>` : ""}
