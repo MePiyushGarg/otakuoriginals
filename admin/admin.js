@@ -497,6 +497,11 @@
       $("#seoTitleN").textContent = f.seoTitle.value.length + "/60"; $("#seoDescN").textContent = f.seoDescription.value.length + "/155";
       const name = f.name.value, base = f.slug.value ? cleanSlug(f.slug.value) : (cleanSlug(name).slice(0, 70) + "-" + (state.editing || "NEW"));
       $("#slugShow").textContent = base;
+      $("#gPrevUrl").textContent = "otakuoriginals.shop › products › " + base;
+      $("#gPrevTitle").textContent = (f.seoTitle.value || (name ? name + " | Buy Online in India" : "Product title")) + " | OtakuOriginals";
+      $("#gPrevDesc").textContent = f.seoDescription.value || (f.description.value || "Description shown under the title.").slice(0, 155);
+      const pr = Number(f.price.value), op = Number(f.originalPrice.value);
+      $("#offLive").textContent = op > pr && pr > 0 ? "Shows as " + Math.round((op - pr) / op * 100) + "% OFF (you save " + inr(op - pr) + ")" : "Add a compare-at price to show a discount tag.";
     };
     f.addEventListener("input", upd); f.addEventListener("reset", () => setTimeout(upd, 0)); window.__seoUpd = upd;
   })();

@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="admin.css?v=7">
+  <link rel="stylesheet" href="admin.css?v=8">
 </head>
 <body>
 
@@ -131,92 +131,112 @@
   </div>
 
   <!-- ============ PRODUCT FORM ============ -->
-  <div class="modal" id="productModal" hidden>
-    <form class="modal-card" id="productForm" novalidate>
+  <div class="modal editor-modal" id="productModal" hidden>
+    <form class="modal-card editor" id="productForm" novalidate>
       <div class="modal-head">
         <h2 id="productFormTitle">Add product</h2>
         <button type="button" class="x" id="productClose" aria-label="Close">✕</button>
       </div>
+      <div class="ed-grid">
+        <div class="ed-main">
+          <section class="ed-card">
+            <label>Title *
+              <input type="text" name="name" maxlength="120" required placeholder="e.g. Goku Super Saiyan Action Figure (21 cm)">
+            </label>
+            <label>Description
+              <textarea name="description" rows="5" maxlength="600" placeholder="What makes it special? Size, material, what is in the box."></textarea>
+            </label>
+          </section>
 
-      <label>Product name *
-        <input type="text" name="name" maxlength="120" required>
-      </label>
-      <div class="two">
-        <label>Category *
-          <span class="sel-row"><select name="category" id="catSelect"></select>
-            <button type="button" class="btn sm" id="catAdd" title="Add a new category">＋ New</button></span>
-          <button type="button" class="link rm-opt" id="catRemove" hidden>Remove this category from the list</button>
-        </label>
-        <label>Badge
-          <span class="sel-row"><select name="badge" id="badgeSelect"></select>
-            <button type="button" class="btn sm" id="badgeAdd" title="Add a new badge">＋ New</button></span>
-          <button type="button" class="link rm-opt" id="badgeRemove" hidden>Remove this badge from the list</button>
-        </label>
-      </div>
-      <div class="two">
-        <label>Selling price (₹) *
-          <input type="number" name="price" min="1" step="1" inputmode="numeric" required>
-        </label>
-        <label>Original price (₹)
-          <input type="number" name="originalPrice" min="0" step="1" inputmode="numeric" placeholder="for the discount tag">
-        </label>
-      </div>
-      <label>Description
-        <textarea name="description" rows="3" maxlength="600" placeholder="What makes it special? Size, material, etc."></textarea>
-      </label>
-      <label>Highlights <small class="muted">one point per line, shown as bullets on the product page</small>
-        <textarea name="highlights" rows="4" maxlength="1200" placeholder="Premium PVC, hand-painted&#10;Comes with display stand&#10;Gift-ready box"></textarea>
-      </label>
-      <label>Specifications <small class="muted">one per line as Name: value</small>
-        <textarea name="specs" rows="4" maxlength="1200" placeholder="Height: 18 cm&#10;Material: PVC&#10;Weight: 350 g&#10;Box size: 20 x 15 x 12 cm"></textarea>
-      </label>
-      <details class="seo-box">
-        <summary>🔍 Google search (SEO) &mdash; optional, the SEO agent fills these if left empty</summary>
-        <label>Main search keyword
-          <input type="text" name="seoKeyword" maxlength="80" placeholder="e.g. anime action figure india">
-        </label>
-        <label>Google title <small class="muted" id="seoTitleN">0/60</small>
-          <input type="text" name="seoTitle" maxlength="70" placeholder="Shown as the blue link in Google">
-        </label>
-        <label>Google description <small class="muted" id="seoDescN">0/155</small>
-          <textarea name="seoDescription" rows="2" maxlength="170" placeholder="The grey text under the title in Google"></textarea>
-        </label>
-        <label>Text on the product page (after your description)
-          <textarea name="seoText" rows="3" maxlength="900" placeholder="A few honest sentences with your keyword"></textarea>
-        </label>
-        <label>Page link
-          <input type="text" name="slug" maxlength="70" placeholder="e.g. chibi-ninja-poster-a3">
-          <small class="muted">Page address: otakuoriginals.shop/products/<b id="slugShow">…</b>/ &mdash; changing it later breaks old links.</small>
-        </label>
-      </details>
+          <section class="ed-card photos">
+            <h3>Media <small class="muted">up to 5 photos, the first is the main photo</small></h3>
+            <div class="thumbs" id="thumbs"></div>
+            <div class="photo-actions">
+              <label class="btn ghost sm" for="photoFile">📷 Add photos</label>
+              <input type="file" id="photoFile" accept="image/*" multiple hidden>
+              <div class="url-add">
+                <input type="url" id="photoUrl" placeholder="…or paste an image link (https://…)">
+                <button type="button" class="btn ghost sm" id="photoUrlBtn">Add</button>
+              </div>
+            </div>
+          </section>
 
-      <div class="photos">
-        <span class="lbl">Photos (up to 5, the first is the main photo)</span>
-        <div class="thumbs" id="thumbs"></div>
-        <div class="photo-actions">
-          <label class="btn ghost sm" for="photoFile">📷 Add photos</label>
-          <input type="file" id="photoFile" accept="image/*" multiple hidden>
-          <div class="url-add">
-            <input type="url" id="photoUrl" placeholder="…or paste an image link (https://…)">
-            <button type="button" class="btn ghost sm" id="photoUrlBtn">Add</button>
-          </div>
+          <section class="ed-card">
+            <h3>Pricing</h3>
+            <div class="two">
+              <label>Price (₹) *
+                <input type="number" name="price" min="1" step="1" inputmode="numeric" required>
+              </label>
+              <label>Compare-at price (₹)
+                <input type="number" name="originalPrice" min="0" step="1" inputmode="numeric" placeholder="the crossed-out price">
+              </label>
+            </div>
+            <p class="hint" id="offLive">Add a compare-at price to show a discount tag.</p>
+          </section>
+
+          <section class="ed-card">
+            <h3>Product page details</h3>
+            <label>Highlights <small class="muted">one point per line, shown as bullets</small>
+              <textarea name="highlights" rows="4" maxlength="1200" placeholder="Premium PVC, hand-painted&#10;Comes with display stand&#10;Gift-ready box"></textarea>
+            </label>
+            <label>Specifications <small class="muted">one per line as Name: value</small>
+              <textarea name="specs" rows="4" maxlength="1200" placeholder="Height: 18 cm&#10;Material: PVC&#10;Weight: 350 g&#10;Box size: 20 x 15 x 12 cm"></textarea>
+            </label>
+          </section>
+
+          <section class="ed-card seo-box">
+            <h3>Search engine listing <small class="muted">how it looks on Google. Leave empty and the SEO agent fills it.</small></h3>
+            <div class="gprev"><div class="gp-url" id="gPrevUrl">otakuoriginals.shop › products</div><div class="gp-title" id="gPrevTitle">Product title</div><div class="gp-desc" id="gPrevDesc">Description shown under the title.</div></div>
+            <label>Main search keyword
+              <input type="text" name="seoKeyword" maxlength="80" placeholder="e.g. anime action figure india">
+            </label>
+            <label>Google title <small class="muted" id="seoTitleN">0/60</small>
+              <input type="text" name="seoTitle" maxlength="70" placeholder="Shown as the blue link in Google">
+            </label>
+            <label>Google description <small class="muted" id="seoDescN">0/155</small>
+              <textarea name="seoDescription" rows="2" maxlength="170" placeholder="The grey text under the title in Google"></textarea>
+            </label>
+            <label>Text on the product page (after your description)
+              <textarea name="seoText" rows="3" maxlength="900" placeholder="A few honest sentences with your keyword"></textarea>
+            </label>
+            <label>Page link
+              <input type="text" name="slug" maxlength="70" placeholder="e.g. chibi-ninja-poster-a3">
+              <small class="muted">Page address: otakuoriginals.shop/products/<b id="slugShow">…</b>/ &mdash; changing it later breaks old links.</small>
+            </label>
+          </section>
         </div>
-      </div>
 
-      <div class="checks">
-        <label class="check"><input type="checkbox" name="inStock" checked> In stock</label>
-        <label class="check"><input type="checkbox" name="active" checked> Show on website</label>
+        <aside class="ed-side">
+          <section class="ed-card">
+            <h3>Status</h3>
+            <label class="check"><input type="checkbox" name="active" checked> Show on website</label>
+            <label class="check"><input type="checkbox" name="inStock" checked> In stock</label>
+            <p class="hint">Its product page is created automatically when you save.</p>
+          </section>
+          <section class="ed-card">
+            <h3>Organisation</h3>
+            <label>Category *
+              <span class="sel-row"><select name="category" id="catSelect"></select>
+                <button type="button" class="btn sm" id="catAdd" title="Add a new category">＋ New</button></span>
+              <button type="button" class="link rm-opt" id="catRemove" hidden>Remove this category from the list</button>
+            </label>
+            <label>Badge
+              <span class="sel-row"><select name="badge" id="badgeSelect"></select>
+                <button type="button" class="btn sm" id="badgeAdd" title="Add a new badge">＋ New</button></span>
+              <button type="button" class="link rm-opt" id="badgeRemove" hidden>Remove this badge from the list</button>
+            </label>
+          </section>
+        </aside>
       </div>
 
       <p class="err" id="productErr" role="alert"></p>
-      <div class="modal-foot">
+      <div class="modal-foot sticky-foot">
         <button type="button" class="btn ghost" id="productCancel">Cancel</button>
         <button type="submit" class="btn primary" id="productSave">Save product</button>
       </div>
     </form>
   </div>
 
-  <!-- ============ DISCOUNT FORM ============ -->
   <div class="modal" id="discountModal" hidden>
     <form class="modal-card" id="discountForm" novalidate>
       <div class="modal-head">
@@ -307,6 +327,6 @@
   <script src="../settings.js"></script>
   <script src="../qr.js"></script>
   <script src="label.js?v=1"></script>
-  <script src="admin.js?v=9"></script>
+  <script src="admin.js?v=10"></script>
 </body>
 </html>
