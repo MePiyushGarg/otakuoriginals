@@ -1,8 +1,8 @@
-name: SEO agent (twice a day)
+name: SEO agent (3 times a day)
 on:
   workflow_dispatch:
   schedule:
-    - cron: "30 0,12 * * *"   # 6:00 AM and 6:00 PM India time
+    - cron: "30 1,9,17 * * *"   # 7:00 AM, 3:00 PM and 11:00 PM India time
 permissions:
   contents: write
 concurrency:
@@ -27,6 +27,11 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       - name: Build pages, images and sitemap
         run: node tools/build-seo.js
+      - name: Check pages are live on Google, and push the ones that are not
+        run: node tools/index-check.js
+        continue-on-error: true
+        env:
+          GSC_SERVICE_ACCOUNT: ${{ secrets.GSC_SERVICE_ACCOUNT }}
       - name: Save changes
         run: |
           git config user.name "OtakuOriginals SEO agent"
