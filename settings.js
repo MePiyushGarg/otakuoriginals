@@ -9,7 +9,7 @@ Object.assign(STORE_CONFIG, {
 
   // 1) Google Sheet link (the Web app URL ending in /exec). See google-apps-script.gs
   //    Example: "https://script.google.com/macros/s/AKfycb.../exec"
-  sheetWebhookUrl: "https://script.google.com/macros/s/AKfycbwvsSFXN9wh9dLxIJn2HbE3-FpdqAsuh1abCUU0m7pJsC3vrHATG6LICiyFGDCinliFVQ/exec",
+  sheetWebhookUrl: "https://script.google.com/macros/s/AKfycbyLpLhMCT_5JwW8bP9-rYPKzyPNI7hV3g6xtO6a_-3qoPxfvvXlSP2Bt7ukYRUWlnASkw/exec",
 
   // 2) Your UPI ID. Customers pay this ID. Example: "piyush@okhdfcbank" or "9115521711@ybl"
   upiId: "itspiyushgarg@sbi",
