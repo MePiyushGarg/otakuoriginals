@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-21T19:31:44.949Z",
+  "updated": "2026-12-22T03:44:09.200Z",
   "products": {
     "101": {
       "sig": "Sanji One Piece character|Action Figures|Depicts Vinsmoke Sanji in a double-breasted white pinstripe suit, white gloves, and white dress shoes.||",
@@ -42,6 +42,7 @@
           "reason": "Product text changed: refreshed keywords"
         }
       ]
-    }
+    },
+    "102": {}
   }
 }
