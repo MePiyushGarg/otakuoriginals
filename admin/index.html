@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="admin.css?v=8">
+  <link rel="stylesheet" href="admin.css?v=9">
 </head>
 <body>
 
@@ -35,22 +35,28 @@
 
   <!-- ============ APP ============ -->
   <div class="shell" id="appView" hidden>
+    <div class="side-scrim" id="sideScrim" hidden></div>
 
-    <aside class="side">
+    <aside class="side" id="side">
+      <button class="side-x" id="sideClose" aria-label="Close menu">✕</button>
       <div class="brand"><span class="logo">OO</span><div>Otaku<b>Originals</b><small>Admin console</small></div></div>
-      <nav class="nav" id="nav">
-        <button data-view="overview" class="on"><svg viewBox="0 0 24 24"><path d="M3 12l9-8 9 8M5 10v10h5v-6h4v6h5V10"/></svg><span>Overview</span></button>
-        <button data-view="orders"><svg viewBox="0 0 24 24"><path d="M6 2h12l2 5v13H4V7zM4 7h16M9 11h6"/></svg><span>Orders</span><em id="nOrders">0</em></button>
-        <button data-view="reviews"><svg viewBox="0 0 24 24"><path d="M12 21s-8-5-8-11a4.5 4.5 0 018-2.8A4.5 4.5 0 0120 10c0 6-8 11-8 11z"/></svg><span>Customer love</span><em id="nReviews">0</em></button>
-        <button data-view="discounts"><svg viewBox="0 0 24 24"><path d="M20 12l-8 8-9-9V3h8zM7.5 7.5h.01"/></svg><span>Discounts</span><em id="nDisc">0</em></button>
-        <button data-view="products"><svg viewBox="0 0 24 24"><path d="M21 8l-9-5-9 5v8l9 5 9-5zM3 8l9 5 9-5M12 13v8"/></svg><span>Products</span><em id="nProducts">0</em></button>
+<nav class="nav" id="nav">
+        <button class="top1 on" data-view="overview"><svg viewBox="0 0 24 24"><path d="M3 12l9-8 9 8M5 10v10h5v-6h4v6h5V10"/></svg><span>Home</span></button>
+        <div class="grp open" data-grp="orders"><button class="gh" type="button"><svg viewBox="0 0 24 24"><path d="M4 13l2-8h12l2 8M4 13v6h16v-6M4 13h5l1 2h4l1-2h5"/></svg><span>Orders</span><svg class="chev" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button><div class="gb"><button class="sub" data-view="orders"><span>All orders</span><em id=nOrders>0</em></button><button class="sub" data-view="abandoned"><span>Abandoned checkouts</span><em id=nAband>0</em></button><button class="sub" data-view="drafts"><span>Draft orders</span></button></div></div>
+        <div class="grp" data-grp="products"><button class="gh" type="button"><svg viewBox="0 0 24 24"><path d="M21 8l-9-5-9 5v8l9 5 9-5zM3 8l9 5 9-5M12 13v8"/></svg><span>Products</span><svg class="chev" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button><div class="gb"><button class="sub" data-view="products"><span>All products</span><em id=nProducts>0</em></button><button class="sub" data-view="collections"><span>Collections</span></button><button class="sub" data-view="inventory"><span>Inventory</span></button></div></div>
+        <div class="grp" data-grp="customers"><button class="gh" type="button"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span>Customers</span><svg class="chev" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button><div class="gb"><button class="sub" data-view="customers"><span>All customers</span></button><button class="sub" data-view="segments"><span>Segments</span></button></div></div>
+        <button class="top1" data-view="discounts"><svg viewBox="0 0 24 24"><path d="M20 12l-8 8-9-9V3h8zM7.5 7.5h.01"/></svg><span>Discounts</span><em id="nDisc">0</em></button>
+        <div class="grp" data-grp="content"><button class="gh" type="button"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zM4 9h16M9 13h6"/></svg><span>Content</span><svg class="chev" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button><div class="gb"><button class="sub" data-view="reviews"><span>Customer reviews</span><em id=nReviews>0</em></button></div></div>
+        <div class="grp" data-grp="analytics"><button class="gh" type="button"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg><span>Analytics</span><svg class="chev" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button><div class="gb"><button class="sub" data-view="reports"><span>Reports</span></button><button class="sub" data-view="live"><span>Live view</span></button></div></div>
+        <div class="grp" data-grp="store"><button class="gh" type="button"><svg viewBox="0 0 24 24"><path d="M4 9l1-5h14l1 5M4 9v11h16V9M4 9c0 2 2 3 4 3s4-1 4-3c0 2 2 3 4 3s4-1 4-3M9 20v-6h6v6"/></svg><span>Online Store</span><svg class="chev" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button><div class="gb"><button class="sub" data-view="seo"><span>Google &amp; SEO pages</span></button></div></div>
       </nav>
       <a class="store-link" href="../" target="_blank" rel="noopener">View store ↗</a>
     </aside>
 
     <div class="main">
       <header class="top">
-        <div>
+        <button class="burger" id="burger" aria-label="Open menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+        <div class="ttl">
           <h1 id="viewTitle">Overview</h1>
           <p class="muted" id="viewSub"></p>
         </div>
@@ -109,6 +115,70 @@
             <button class="btn primary" id="addDiscountBtn">＋ Create discount</button>
           </div>
           <div id="discountList" class="rows card"></div>
+        </section>
+
+        <!-- Abandoned checkouts -->
+        <section id="vAband" hidden>
+          <div class="toolbar"><p class="muted">People who started checkout but did not finish. Message them on WhatsApp to bring them back.</p><input type="search" id="abSearch" placeholder="Search name or phone"></div>
+          <div id="abList" class="rows card"></div>
+        </section>
+
+        <!-- Draft orders -->
+        <section id="vDrafts" hidden>
+          <div class="toolbar"><p class="muted">Orders you type in yourself, for example one that came on WhatsApp or Instagram. They then follow the normal steps: confirm, ship, deliver.</p><button class="btn primary" id="addDraftBtn">＋ Create draft order</button></div>
+          <div id="draftList" class="rows card"></div>
+        </section>
+
+        <!-- Collections -->
+        <section id="vCollections" hidden>
+          <div class="toolbar"><p class="muted">Collections are your product categories. They show as filters on your store.</p><button class="btn primary" id="addColBtn">＋ Create collection</button></div>
+          <div id="colList" class="rows card"></div>
+        </section>
+
+        <!-- Inventory -->
+        <section id="vInventory" hidden>
+          <div class="toolbar"><input type="search" id="invSearch" placeholder="Search products"><div class="chips" id="invChips"></div></div>
+          <div id="invList" class="rows card"></div>
+        </section>
+
+        <!-- Customers -->
+        <section id="vCustomers" hidden>
+          <div class="toolbar"><input type="search" id="cuSearch" placeholder="Search name, phone or email"><div class="chips" id="cuChips"></div></div>
+          <div id="cuList" class="rows card"></div>
+        </section>
+
+        <!-- Segments -->
+        <section id="vSegments" hidden>
+          <p class="muted" style="margin-bottom:12px">Groups of customers made automatically from your orders. Tap one to see the people and message them.</p>
+          <div id="segGrid" class="seg-grid"></div>
+        </section>
+
+        <!-- Reports -->
+        <section id="vReports" hidden>
+          <div class="toolbar"><div class="chips" id="rpChips"></div><button class="btn sm" id="rpExport">⬇ Export orders</button></div>
+          <div class="kpis" id="rpKpis"></div>
+          <div class="grid2">
+            <div class="card"><div class="card-h"><h2>Sales funnel</h2></div><div id="rpFunnel" class="rows"></div></div>
+            <div class="card"><div class="card-h"><h2>Top cities</h2></div><div id="rpCities" class="rows"></div></div>
+          </div>
+          <div class="grid2">
+            <div class="card"><div class="card-h"><h2>Best sellers</h2></div><div id="rpTop" class="rows"></div></div>
+            <div class="card"><div class="card-h"><h2>Order status</h2></div><div id="rpStages" class="rows"></div></div>
+          </div>
+        </section>
+
+        <!-- Live view -->
+        <section id="vLive" hidden>
+          <div class="toolbar"><p class="muted"><span class="pulse"></span> Live: refreshes by itself every 30 seconds while this page is open.</p></div>
+          <div class="kpis kpis3" id="lvKpis"></div>
+          <div id="lvList" class="rows card"></div>
+        </section>
+
+        <!-- Google & SEO -->
+        <section id="vSeo" hidden>
+          <div class="toolbar"><p class="muted">Is each product page live on Google, and where does it rank? Checked 3 times a day.</p><button class="btn primary" id="seoPublishBtn">🚀 Publish SEO pages now</button></div>
+          <div class="kpis kpis3" id="seoKpis"></div>
+          <div id="seoList" class="rows card"></div>
         </section>
 
         <!-- Products -->
@@ -321,12 +391,28 @@
     </div>
   </div>
 
+  <div class="modal" id="draftModal" hidden>
+    <form class="modal-card" id="draftForm" novalidate>
+      <div class="modal-head"><h2>Create draft order</h2><button type="button" class="x" id="draftClose" aria-label="Close">✕</button></div>
+      <div class="two"><label>Customer name *<input type="text" name="name" maxlength="80" required></label>
+        <label>Phone *<input type="tel" name="phone" maxlength="15" inputmode="numeric" required></label></div>
+      <label>Items * <small class="muted">what they bought, e.g. Goku figure x1</small><textarea name="items" rows="2" maxlength="600" required></textarea></label>
+      <div class="two"><label>Amount to collect (₹) *<input type="number" name="total" min="1" step="1" inputmode="numeric" required></label>
+        <label>Payment<select name="paymentMethod"><option value="UPI">UPI</option><option value="COD">Cash on Delivery</option></select></label></div>
+      <label>Address <textarea name="street" rows="2" maxlength="200" placeholder="House, street, area"></textarea></label>
+      <div class="two"><label>City<input type="text" name="city" maxlength="60"></label><label>State<input type="text" name="state" maxlength="60"></label></div>
+      <div class="two"><label>Pincode<input type="text" name="pincode" maxlength="10" inputmode="numeric"></label><label>Note<input type="text" name="note" maxlength="200"></label></div>
+      <p class="err" id="draftErr" role="alert"></p>
+      <div class="modal-foot"><button type="button" class="btn ghost" id="draftCancel">Cancel</button><button type="submit" class="btn primary" id="draftSave">Create order</button></div>
+    </form>
+  </div>
+
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="../products.js"></script>
   <script src="../settings.js"></script>
   <script src="../qr.js"></script>
   <script src="label.js?v=1"></script>
-  <script src="admin.js?v=10"></script>
+  <script src="admin.js?v=11"></script>
 </body>
 </html>

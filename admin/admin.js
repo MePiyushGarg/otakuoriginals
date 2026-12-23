@@ -124,16 +124,35 @@
     orders: ["Orders", "Real orders. Verify the payment in your UPI app, then confirm and ship."],
     discounts: ["Discounts", "Create offers for everyone or private voucher codes for creators and customers."],
     reviews: ["Customer love", "Approve or decline reviews. Only approved reviews show on your store."],
-    products: ["Products", "Manage what your store sells."]
+    products: ["Products", "Manage what your store sells."],
+    abandoned: ["Abandoned checkouts", "Customers who started checking out but did not finish."],
+    drafts: ["Draft orders", "Orders you create yourself, then confirm and ship."],
+    collections: ["Collections", "Your product categories."],
+    inventory: ["Inventory", "Mark products in or out of stock, quickly."],
+    customers: ["Customers", "Everyone who ordered, built from your orders."],
+    segments: ["Segments", "Customer groups made automatically."],
+    reports: ["Reports", "Sales, funnel, cities and best sellers."],
+    live: ["Live view", "What is happening on your store right now."],
+    seo: ["Google & SEO pages", "Is each product page live on Google, and how it ranks."]
   };
+  const SECTION = { overview: "vOverview", orders: "vOrders", abandoned: "vAband", drafts: "vDrafts", products: "vProducts", collections: "vCollections", inventory: "vInventory", customers: "vCustomers", segments: "vSegments", discounts: "vDiscounts", reviews: "vReviews", reports: "vReports", live: "vLive", seo: "vSeo" };
   function go(v) {
     state.view = v; state.filter = "all"; $("#orderSearch").value = "";
-    $$("#nav button").forEach((b) => b.classList.toggle("on", b.dataset.view === v));
+    $$("#nav [data-view]").forEach((b) => b.classList.toggle("on", b.dataset.view === v));
+    $$("#nav .grp").forEach((g) => { const has = !!g.querySelector('[data-view="' + v + '"]'); g.classList.toggle("hasOn", has); if (has) g.classList.add("open"); });
+    closeMenu(); clearInterval(state.liveT);
+    if (v === "live") state.liveT = setInterval(() => { if (state.view === "live" && !document.hidden) loadAll(); }, 30000);
     $("#viewTitle").textContent = TITLES[v][0]; $("#viewSub").textContent = TITLES[v][1];
-    $("#vOverview").hidden = v !== "overview"; $("#vOrders").hidden = v !== "orders"; $("#vDiscounts").hidden = v !== "discounts"; $("#vProducts").hidden = v !== "products"; $("#vReviews").hidden = v !== "reviews";
+    Object.keys(SECTION).forEach((k) => { $("#" + SECTION[k]).hidden = k !== v; });
     render(); window.scrollTo(0, 0);
   }
-  $("#nav").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) go(b.dataset.view); });
+  $("#nav").addEventListener("click", (e) => {
+    const gh = e.target.closest(".gh"); if (gh) { gh.parentNode.classList.toggle("open"); return; }
+    const b = e.target.closest("[data-view]"); if (b) go(b.dataset.view);
+  });
+  function openMenu() { $("#side").classList.add("open"); $("#sideScrim").hidden = false; document.body.style.overflow = "hidden"; }
+  function closeMenu() { const s = $("#side"); if (!s.classList.contains("open")) return; s.classList.remove("open"); $("#sideScrim").hidden = true; document.body.style.overflow = state.sel ? "hidden" : ""; }
+  $("#burger").addEventListener("click", openMenu); $("#sideClose").addEventListener("click", closeMenu); $("#sideScrim").addEventListener("click", closeMenu);
   document.addEventListener("click", (e) => { const g = e.target.closest("[data-go]"); if (g) go(g.dataset.go); });
 
   function render() {
@@ -142,7 +161,10 @@
     $("#nDisc").textContent = state.discounts.filter((d) => d.state === "active").length; $("#nProducts").textContent = state.products.length;
     const nPend = state.reviews.filter((r) => r.status === "Pending").length; $("#nReviews").textContent = nPend; $("#nReviews").classList.toggle("hot", nPend > 0);
     $("#updated").textContent = state.loaded ? "Updated " + new Date(state.loaded).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) : "";
-    if (state.view === "overview") renderOverview(); else if (state.view === "products") renderProducts(); else if (state.view === "discounts") renderDiscounts(); else if (state.view === "reviews") renderReviews(); else renderOrders();
+    $("#nAband").textContent = state.orders.filter(isAband).length;
+    const V = state.view;
+    if (V === "overview") renderOverview(); else if (V === "products") renderProducts(); else if (V === "discounts") renderDiscounts(); else if (V === "reviews") renderReviews();
+    else if (V === "orders") renderOrders(); else if (RENDER_MORE[V]) RENDER_MORE[V]();
     if (state.sel) renderDrawer();
   }
 
@@ -281,7 +303,7 @@
   function openDrawer(id) { state.sel = id; $("#drawerWrap").hidden = false; document.body.style.overflow = "hidden"; renderDrawer(); }
   function closeDrawer() { state.sel = null; $("#drawerWrap").hidden = true; document.body.style.overflow = ""; }
   $("#drawerScrim").addEventListener("click", closeDrawer);
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape") { closeDrawer(); closeForm(); closeDiscountForm(); closeExport(); } });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") { closeDrawer(); closeForm(); closeDiscountForm(); closeExport(); closeMenu(); } });
 
   function renderDrawer() {
     const o = state.orders.find((x) => x.id === state.sel); if (!o) { closeDrawer(); return; }
@@ -717,6 +739,180 @@
       else err.textContent = d.error || "Could not save.";
     } catch (x) { err.textContent = x.message; }
     btn.disabled = false; btn.textContent = "Save product";
+  });
+
+  /* ============ Shopify-style extra views ============ */
+  const RENDER_MORE = {};
+  const digits = (p) => String(p || "").replace(/\D/g, "").slice(-10);
+  const ordersReal = () => state.orders.filter((o) => o.rank >= 4 && o.rank !== 9);
+  const revenueRows = () => state.orders.filter((o) => o.rank >= 6 && o.rank <= 8);
+  const emptyBox = (t) => `<div class="empty">${t}</div>`;
+
+  /* abandoned checkouts */
+  RENDER_MORE.abandoned = () => {
+    const q = $("#abSearch").value.trim().toLowerCase();
+    let l = state.orders.filter(isAband).sort((a, b) => (a.updated < b.updated ? 1 : -1));
+    if (q) l = l.filter((o) => (o.name + " " + o.phone + " " + o.id).toLowerCase().includes(q));
+    $("#abList").innerHTML = l.length ? l.map(row).join("") : emptyBox("No abandoned checkouts. 🎉");
+  };
+  $("#abSearch").addEventListener("input", RENDER_MORE.abandoned);
+
+  /* draft orders */
+  RENDER_MORE.drafts = () => {
+    const l = state.orders.filter((o) => String(o.id).indexOf("DR-") === 0).sort((a, b) => (a.first < b.first ? 1 : -1));
+    $("#draftList").innerHTML = l.length ? l.map(row).join("") : emptyBox("No draft orders yet. Tap “Create draft order”.");
+  };
+  const draftOpen = () => { $("#draftForm").reset(); $("#draftErr").textContent = ""; $("#draftModal").hidden = false; };
+  const draftClose = () => { $("#draftModal").hidden = true; };
+  $("#addDraftBtn").addEventListener("click", draftOpen); $("#draftClose").addEventListener("click", draftClose); $("#draftCancel").addEventListener("click", draftClose);
+  $("#draftModal").addEventListener("click", (e) => { if (e.target.id === "draftModal") draftClose(); });
+  $("#draftForm").addEventListener("submit", async (e) => {
+    e.preventDefault(); const f = e.target, b = $("#draftSave"); $("#draftErr").textContent = ""; b.disabled = true; b.textContent = "Creating…";
+    try {
+      const d = await api({ type: "adminCreateOrder", name: f.name.value.trim(), phone: f.phone.value.trim(), items: f.items.value.trim(), total: Number(f.total.value), paymentMethod: f.paymentMethod.value,
+        street: f.street.value.trim(), city: f.city.value.trim(), state: f.state.value.trim(), pincode: f.pincode.value.trim(), note: f.note.value.trim() });
+      if (d.ok) { draftClose(); toast("Draft order " + d.id + " created"); await loadAll(); openDrawer(d.id); } else $("#draftErr").textContent = d.error || "Could not create the order. Update the Google script to v4.0.";
+    } catch (err) { $("#draftErr").textContent = err.message; }
+    b.disabled = false; b.textContent = "Create order";
+  });
+
+  /* collections */
+  RENDER_MORE.collections = () => {
+    const cats = (state.options.categories || []).slice(), custom = (state.options.custom && state.options.custom.categories) || [];
+    $("#colList").innerHTML = cats.length ? cats.map((c) => {
+      const ps = state.products.filter((p) => p.category === c), shown = ps.filter((p) => p.active).length;
+      return `<div class="irow" style="grid-template-columns:1fr auto"><div><div class="r-name">${esc(c)}</div><div class="r-sub">${ps.length} product${ps.length === 1 ? "" : "s"} · ${shown} shown on store</div></div>
+        <div>${custom.indexOf(c) >= 0 ? `<button class="btn danger sm" data-colrm="${esc(c)}">Remove</button>` : `<span class="r-sub">built in</span>`}</div></div>`;
+    }).join("") : emptyBox("No collections yet.");
+  };
+  $("#addColBtn").addEventListener("click", async () => {
+    const v = (prompt("New collection name (e.g. Keychains):") || "").trim(); if (!v) return;
+    try { const r = await api({ type: "adminAddOption", kind: "category", value: v }); if (!r.ok) { toast(r.error || "Could not add"); return; } state.options = r.options; render(); toast("Collection added"); } catch (err) { toast(err.message); }
+  });
+  $("#colList").addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-colrm]"); if (!b) return;
+    if (!confirm("Remove the collection “" + b.dataset.colrm + "” from the list? Products keep their category.")) return;
+    try { const r = await api({ type: "adminRemoveOption", kind: "category", value: b.dataset.colrm }); if (r.ok) { state.options = r.options; render(); toast("Removed"); } else toast(r.error || "Could not remove"); } catch (err) { toast(err.message); }
+  });
+
+  /* inventory */
+  state.invF = "all";
+  RENDER_MORE.inventory = () => {
+    const P = state.products, F = { all: P.length, in: P.filter((p) => p.inStock).length, out: P.filter((p) => !p.inStock).length, hidden: P.filter((p) => !p.active).length };
+    $("#invChips").innerHTML = [["all", "All"], ["in", "In stock"], ["out", "Out of stock"], ["hidden", "Hidden"]].map(([k, l]) => `<button class="chip ${state.invF === k ? "on" : ""}" data-inv="${k}">${l}<b>${F[k]}</b></button>`).join("");
+    const q = $("#invSearch").value.trim().toLowerCase();
+    let l = P.filter((p) => state.invF === "all" || (state.invF === "in" && p.inStock) || (state.invF === "out" && !p.inStock) || (state.invF === "hidden" && !p.active));
+    if (q) l = l.filter((p) => (p.name + " " + p.category).toLowerCase().includes(q));
+    $("#invList").innerHTML = l.length ? l.map((p) => `<div class="irow"><img src="${esc(p.image || "")}" alt="" onerror="this.style.visibility='hidden'">
+      <div><div class="r-name">${esc(p.name)}</div><div class="r-sub">${esc(p.category)} · ${inr(p.price)}</div><div class="tags"><span class="badge ${p.inStock ? "green" : "red"}">${p.inStock ? "In stock" : "Out of stock"}</span>${p.active ? "" : '<span class="badge gray">Hidden</span>'}</div></div>
+      <div class="p-actions"><button class="btn sm" data-istock="${p.id}">${p.inStock ? "Mark out of stock" : "Mark in stock"}</button><button class="btn sm" data-iedit="${p.id}">Edit</button></div></div>`).join("") : emptyBox("Nothing here.");
+  };
+  $("#invSearch").addEventListener("input", RENDER_MORE.inventory);
+  $("#invChips").addEventListener("click", (e) => { const c = e.target.closest("[data-inv]"); if (c) { state.invF = c.dataset.inv; RENDER_MORE.inventory(); } });
+  $("#invList").addEventListener("click", async (e) => {
+    const t = e.target.closest("button"); if (!t) return;
+    const p = state.products.find((x) => x.id === +(t.dataset.istock || t.dataset.iedit)); if (!p) return;
+    if (t.dataset.iedit) { openForm(p); return; }
+    t.disabled = true;
+    try { const d = await api({ type: "adminSaveProduct", product: Object.assign({}, p, { inStock: !p.inStock }) }); if (d.ok) { p.inStock = !p.inStock; render(); toast("Updated"); } else { toast(d.error || "Could not update"); t.disabled = false; } } catch (err) { toast(err.message); t.disabled = false; }
+  });
+
+  /* customers + segments (built from orders) */
+  function buildCustomers() {
+    const m = {}, now = Date.now();
+    state.orders.forEach((o) => {
+      const k = o.email || digits(o.phone); if (!k) return;
+      const c = m[k] || (m[k] = { key: k, name: "", phone: "", email: "", city: "", orders: 0, spent: 0, last: 0, leads: 0 });
+      if (o.name) c.name = o.name; if (o.phone) c.phone = o.phone; if (o.email) c.email = o.email; if (o.city) c.city = o.city;
+      const t = Date.parse(o.first) || 0;
+      if (o.rank >= 4 && o.rank !== 9) { c.orders++; if (t > c.last) c.last = t; }
+      if (o.rank >= 6 && o.rank <= 8) c.spent += Number(o.total) || 0;
+      if (o.rank <= 3) c.leads++;
+    });
+    return Object.keys(m).map((k) => m[k]).sort((a, b) => b.last - a.last || b.spent - a.spent);
+  }
+  const SEGS = [
+    ["all", "All customers", "Everyone who ordered", (c) => c.orders > 0],
+    ["repeat", "Repeat buyers", "Ordered 2 or more times", (c) => c.orders >= 2],
+    ["new", "First-time buyers", "Exactly one order", (c) => c.orders === 1],
+    ["vip", "Big spenders", "Spent ₹2,500 or more", (c) => c.spent >= 2500],
+    ["lapsed", "Not seen for 60 days", "Last order over 60 days ago", (c) => c.orders > 0 && Date.now() - c.last > 60 * 864e5],
+    ["leads", "Never bought", "Started checkout, no order", (c) => c.orders === 0 && c.leads > 0]
+  ];
+  state.cuF = "all";
+  RENDER_MORE.customers = () => {
+    const all = buildCustomers(), seg = SEGS.find((s) => s[0] === state.cuF) || SEGS[0];
+    $("#cuChips").innerHTML = SEGS.map((s) => `<button class="chip ${state.cuF === s[0] ? "on" : ""}" data-cu="${s[0]}">${s[1]}<b>${all.filter(s[3]).length}</b></button>`).join("");
+    const q = $("#cuSearch").value.trim().toLowerCase();
+    let l = all.filter(seg[3]); if (q) l = l.filter((c) => (c.name + " " + c.phone + " " + c.email).toLowerCase().includes(q));
+    $("#cuList").innerHTML = l.length ? l.slice(0, 300).map((c) => `<div class="crow"><div><div class="r-name">${esc(c.name || "(no name)")}</div><div class="r-sub">${esc(c.phone)}${c.email ? " · " + esc(c.email) : ""}${c.city ? " · " + esc(c.city) : ""}</div></div>
+      <div><b>${c.orders}</b> order${c.orders === 1 ? "" : "s"}</div><div><b>${inr(c.spent)}</b><div class="r-sub">${c.last ? "last " + esc(ago(new Date(c.last).toISOString())) : "no order yet"}</div></div>
+      <div class="acts"><a class="btn primary sm" target="_blank" rel="noopener" href="https://wa.me/${esc(phone91(c.phone))}?text=${encodeURIComponent("Hi " + (c.name || "there") + ", this is Piyush from OtakuOriginals 👋")}">WhatsApp</a><a class="btn sm" href="tel:${esc(c.phone)}">Call</a></div></div>`).join("") : emptyBox("No customers here yet.");
+  };
+  $("#cuSearch").addEventListener("input", RENDER_MORE.customers);
+  $("#cuChips").addEventListener("click", (e) => { const c = e.target.closest("[data-cu]"); if (c) { state.cuF = c.dataset.cu; RENDER_MORE.customers(); } });
+  RENDER_MORE.segments = () => {
+    const all = buildCustomers();
+    $("#segGrid").innerHTML = SEGS.map((s) => { const l = all.filter(s[3]); return `<button class="seg-card" data-seg="${s[0]}"><span>${s[1]}</span><b>${l.length}</b><small>${s[2]}</small><small>${inr(l.reduce((a, c) => a + c.spent, 0))} spent in total</small></button>`; }).join("");
+  };
+  $("#segGrid").addEventListener("click", (e) => { const c = e.target.closest("[data-seg]"); if (c) { state.cuF = c.dataset.seg; go("customers"); } });
+
+  /* reports */
+  state.rpR = "30";
+  RENDER_MORE.reports = () => {
+    $("#rpChips").innerHTML = [["1", "Today"], ["7", "7 days"], ["30", "30 days"], ["all", "All time"]].map(([k, l]) => `<button class="chip ${state.rpR === k ? "on" : ""}" data-rp="${k}">${l}</button>`).join("");
+    const from = state.rpR === "all" ? 0 : (state.rpR === "1" ? new Date().setHours(0, 0, 0, 0) : Date.now() - (Number(state.rpR) - 1) * 864e5 - (Date.now() % 864e5 ? 0 : 0));
+    const start = state.rpR === "all" ? 0 : (state.rpR === "1" ? new Date().setHours(0, 0, 0, 0) : new Date(new Date().setHours(0, 0, 0, 0) - (Number(state.rpR) - 1) * 864e5).getTime());
+    const inR = (o) => (Date.parse(o.first) || 0) >= start;
+    const L = state.orders.filter(inR), real = L.filter((o) => o.rank >= 4 && o.rank !== 9), rev = L.filter((o) => o.rank >= 6 && o.rank <= 8);
+    const revenue = rev.reduce((a, o) => a + (Number(o.total) || 0), 0), aov = rev.length ? Math.round(revenue / rev.length) : 0;
+    $("#rpKpis").innerHTML = [["Revenue", inr(revenue), rev.length + " confirmed orders", "hero"], ["Orders placed", real.length, L.filter((o) => o.rank === 9).length + " cancelled", ""], ["Average order", inr(aov), "per confirmed order", ""], ["Discounts given", inr(rev.reduce((a, o) => a + (Number(o.discount) || 0) + (Number(o.upiDiscount) || 0), 0)), "offers and codes", ""]]
+      .map((k) => `<div class="kpi ${k[3]}"><span>${k[0]}</span><b>${k[1]}</b><small>${k[2]}</small></div>`).join("");
+    const leads = L.length, checkout = L.filter((o) => o.rank >= 3).length, placed = real.length, conf = rev.length, deliv = L.filter((o) => o.rank === 8).length;
+    const fun = [["Started checkout (name + phone)", leads], ["Reached payment", checkout], ["Placed an order", placed], ["Confirmed", conf], ["Delivered", deliv]];
+    $("#rpFunnel").innerHTML = fun.map((f, i) => `<div class="frow"><div class="l"><span>${f[0]}</span><b>${f[1]}${i && leads ? " · " + Math.round(f[1] / leads * 100) + "%" : ""}</b></div><div class="bar2"><i style="width:${leads ? f[1] / leads * 100 : 0}%"></i></div></div>`).join("");
+    const cities = {}; real.forEach((o) => { const c = (o.city || "").trim() || "(not given)"; (cities[c] = cities[c] || { n: 0, v: 0 }).n++; cities[c].v += (o.rank >= 6 && o.rank <= 8) ? Number(o.total) || 0 : 0; });
+    const cl = Object.keys(cities).sort((a, b) => cities[b].n - cities[a].n).slice(0, 8);
+    $("#rpCities").innerHTML = cl.length ? cl.map((c) => `<div class="trow"><span>${esc(c)}</span><span><b>${cities[c].n} order${cities[c].n === 1 ? "" : "s"}</b> · ${inr(cities[c].v)}</span></div>`).join("") : emptyBox("No orders in this period.");
+    const S = state.stats;
+    $("#rpTop").innerHTML = S && S.top && S.top.length ? S.top.map((t) => `<div class="trow"><span>${esc(t.name)}</span><span><b>${t.qty} sold</b> · ${inr(t.revenue)}</span></div>`).join("") + `<p class="hint" style="padding:8px 16px">All time</p>` : emptyBox("No sales yet.");
+    const sc = {}; real.forEach((o) => { const t = stage(o).t; sc[t] = (sc[t] || 0) + 1; });
+    $("#rpStages").innerHTML = Object.keys(sc).length ? Object.keys(sc).map((k) => `<div class="trow"><span>${esc(k)}</span><b>${sc[k]}</b></div>`).join("") : emptyBox("No orders in this period.");
+  };
+  $("#rpChips").addEventListener("click", (e) => { const c = e.target.closest("[data-rp]"); if (c) { state.rpR = c.dataset.rp; RENDER_MORE.reports(); } });
+  $("#rpExport").addEventListener("click", () => $("#exportBtn").click());
+
+  /* live view */
+  RENDER_MORE.live = () => {
+    const t0 = new Date().setHours(0, 0, 0, 0), today = state.orders.filter((o) => (Date.parse(o.first) || 0) >= t0);
+    const rev = today.filter((o) => o.rank >= 6 && o.rank <= 8).reduce((a, o) => a + (Number(o.total) || 0), 0);
+    $("#lvKpis").innerHTML = [["Orders today", today.filter((o) => o.rank >= 4 && o.rank !== 9).length, inr(rev) + " confirmed"], ["Checkouts started today", today.length, today.filter(isAband).length + " not finished"], ["Needs verifying", state.orders.filter((o) => o.rank === 4 || o.rank === 5).length, "check your UPI app"]]
+      .map((k) => `<div class="kpi"><span>${k[0]}</span><b>${k[1]}</b><small>${k[2]}</small></div>`).join("");
+    const l = state.orders.slice().sort((a, b) => (a.updated < b.updated ? 1 : -1)).slice(0, 25);
+    $("#lvList").innerHTML = l.length ? l.map(row).join("") : emptyBox("No activity yet.");
+  };
+
+  /* Google & SEO */
+  RENDER_MORE.seo = async () => {
+    let idx = {}, st = {}, rank = {};
+    const get = async (u) => { try { const r = await fetch(u, { cache: "no-store" }); return r.ok ? await r.json() : null; } catch (e) { return null; } };
+    idx = (await get("/products/index.json")) || {}; st = ((await get("/data/index-status.json")) || {}).pages || {}; rank = ((await get("/data/rank-history.json")) || {}).products || {};
+    if (state.view !== "seo") return;
+    const P = state.products, built = P.filter((p) => idx[p.id]).length, live = P.filter((p) => (st[p.id] || {}).indexed).length;
+    let imp = 0, clk = 0; P.forEach((p) => { const c = (rank[p.id] || {}).current; if (c) { imp += c.impressions || 0; clk += c.clicks || 0; } });
+    $("#seoKpis").innerHTML = [["Pages built", built + " / " + P.length, "product pages on your site"], ["Live on Google", live + " / " + P.length, Object.keys(st).length ? "checked 3 times a day" : "needs the Search Console secret"], ["Google views / clicks", imp + " / " + clk, "last 14 days"]].map((k) => `<div class="kpi"><span>${k[0]}</span><b>${k[1]}</b><small>${k[2]}</small></div>`).join("");
+    $("#seoList").innerHTML = P.length ? P.map((p) => {
+      const s = st[p.id] || {}, c = (rank[p.id] || {}).current, url = pageUrl(p);
+      const badge = !idx[p.id] ? `<span class="badge amber">Page building…</span>` : s.indexed ? `<span class="badge green">Live on Google</span>` : s.checked ? `<span class="badge red">Not on Google yet</span>` : `<span class="badge gray">Not checked yet</span>`;
+      return `<div class="irow" style="grid-template-columns:52px 1fr"><img src="${esc(p.image || "")}" alt="" onerror="this.style.visibility='hidden'"><div><div class="r-name">${esc(p.name)}</div><div class="tags">${badge}</div>
+        <div class="r-sub">${s.state ? esc(s.state) + " · " : ""}${c && c.impressions ? "position " + c.position + " · " + c.impressions + " views · " + c.clicks + " clicks" : "no Google views yet"}</div>
+        <div class="p-link"><code>${esc(url)}</code> <a class="btn sm" href="${esc(url)}" target="_blank" rel="noopener">Open</a></div></div></div>`;
+    }).join("") : emptyBox("Add products first.");
+  };
+  $("#seoPublishBtn").addEventListener("click", async (e) => {
+    const b = e.currentTarget; b.disabled = true;
+    try { const d = await api({ type: "adminPublishSeo" }); toast(d.ok ? "Publishing started. Pages update in about 1-2 minutes." : (d.error || "Could not start")); } catch (x) { toast(x.message); }
+    b.disabled = false;
   });
 
   /* ---------- start ---------- */
