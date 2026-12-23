@@ -18,7 +18,7 @@ const STORE_CONFIG = {
   shippingCharge: 150,                         // delivery charge in Rs on every order
   packagingCharge: 50,                         // packaging charge in Rs on every order
   freeDeliveryAbove: 1500,                     // delivery becomes FREE when the order (after discounts) is Rs 2500 or more. Packaging is still charged. 0 = never free
-  shippingText: "Rs 150 delivery + Rs 50 packaging (delivery FREE on orders of Rs 2500 or more)",
+  shippingText: "Rs 150 delivery + Rs 50 packaging (delivery FREE on orders of Rs 1500 or more)",
   codEnabled: false,                           // Cash on Delivery on/off (off: UPI only)
   upiDiscountPercent: 0,                       // instant % off when paying by UPI
   paymentText: "Pay by UPI.",
