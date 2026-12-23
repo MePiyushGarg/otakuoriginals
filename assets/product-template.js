@@ -53,7 +53,7 @@ function parseSpecs(p) {
   if (m && !has("size") && !has("height")) rows.unshift(["Size", m[1] + " " + m[2].toLowerCase().replace(/^in$/, "inch")]);
   const A3 = String(p.name).match(/\b(A[2-5])\b/); if (A3 && !has("paper size") && !has("size")) rows.unshift(["Paper size", A3[1]]);
   if (!has("category")) rows.push(["Category", p.category]);
-  rows.push(["Brand", "OtakuOriginals"], ["Sold by", "OtakuOriginals, Patiala, India"], ["Delivery", "Rs 150 + Rs 50 packaging (free delivery on Rs 2500+)"]);
+  rows.push(["Brand", "OtakuOriginals"], ["Sold by", "OtakuOriginals, Patiala, India"], ["Delivery", "Rs 150 + Rs 50 packaging (free delivery on Rs 1500+)"]);
   return rows;
 }
 function reviewStats(list) {
@@ -74,7 +74,7 @@ function productPage(p, slug, imgs, all, reviews, hook, opts) {
   const url = SITE + "/products/" + slug + "/";
   const off = p.originalPrice > p.price ? Math.round((p.originalPrice - p.price) / p.originalPrice * 100) : 0;
   const title = ((seo && seo.seoTitle) || (p.name + " | Buy Online in India")) + " | OtakuOriginals";
-  const desc = (seo && seo.metaDescription) || (p.name + " (" + p.category + "). " + (p.description || "") + " Delivery across India, free on orders of Rs 2500+. Pay securely by UPI.").replace(/\s+/g, " ").slice(0, 158);
+  const desc = (seo && seo.metaDescription) || (p.name + " (" + p.category + "). " + (p.description || "") + " Delivery across India, free on orders of Rs 1500+. Pay securely by UPI.").replace(/\s+/g, " ").slice(0, 158);
   const specs = parseSpecs(p), highlights = parseLines(p.highlights || (seo && seo.highlights));
   const mine = reviews.filter((r) => String(r.product || "").trim().toLowerCase() === String(p.name).trim().toLowerCase());
   const st = reviewStats(mine);
@@ -195,7 +195,7 @@ table.spec td:first-child{width:38%;background:#f7f7f8;color:var(--muted);font-w
     <h1>${esc(p.name)}</h1>
     ${st ? `<div class="rate"><span class="pill">${st.avg.toFixed(1)} ★</span><a href="#reviews">${st.n} rating${st.n > 1 ? "s" : ""} &amp; reviews</a></div>` : `<div class="rate"><a href="#reviews">Be the first to review</a></div>`}
     <div class="price"><b>${inr(p.price)}</b>${off ? `<s>${inr(p.originalPrice)}</s><span class="off">${off}% OFF</span>` : ""}</div>
-    <div class="tax">Taxes included · Delivery ₹150 + ₹50 packaging, <b>FREE delivery on orders ₹2500+</b></div>
+    <div class="tax">Taxes included · Delivery ₹150 + ₹50 packaging, <b>FREE delivery on orders ₹1500+</b></div>
     <div class="stock ${inStock ? "in" : "out"}">● ${inStock ? "In Stock" : "Currently out of stock"}</div>
     ${inStock ? `<div class="qrow"><span class="lbl">Quantity</span><div class="qty"><button type="button" id="qm" aria-label="Decrease">−</button><span id="qv">1</span><button type="button" id="qp" aria-label="Increase">+</button></div></div>
     <div class="cta"><a class="btn add" id="addBtn" href="/?add=${p.id}">Add to Cart</a><a class="btn buy" id="buyBtn" href="/?add=${p.id}&amp;buy=1">Buy Now</a></div>` : ""}
