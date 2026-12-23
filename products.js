@@ -17,7 +17,7 @@ const STORE_CONFIG = {
   // Delivery & payments
   shippingCharge: 150,                         // delivery charge in Rs on every order
   packagingCharge: 50,                         // packaging charge in Rs on every order
-  freeDeliveryAbove: 2500,                     // delivery becomes FREE when the order (after discounts) is Rs 2500 or more. Packaging is still charged. 0 = never free
+  freeDeliveryAbove: 1500,                     // delivery becomes FREE when the order (after discounts) is Rs 2500 or more. Packaging is still charged. 0 = never free
   shippingText: "Rs 150 delivery + Rs 50 packaging (delivery FREE on orders of Rs 2500 or more)",
   codEnabled: false,                           // Cash on Delivery on/off (off: UPI only)
   upiDiscountPercent: 0,                       // instant % off when paying by UPI
@@ -41,7 +41,7 @@ const OFFERS = [];   // no cart-value offers right now (add tiers here later if 
 
 /* Offers that are not based on cart value (shown in the offers section and ticker only) */
 const BONUS_OFFERS = [
-  { label: "Orders of Rs 2500+", title: "Free Delivery", desc: "Delivery is free on orders of Rs 2500 or more, anywhere in India. (Rs 150 delivery below that, plus Rs 50 packaging on every order.)" },
+  { label: "Orders of Rs 1500+", title: "Free Delivery", desc: "Delivery is free on orders of Rs 1500 or more, anywhere in India. (Rs 150 delivery below that, plus Rs 50 packaging on every order.)" },
 ];
 
 /* Free gifts are picked at random from these lists when an order is placed.
