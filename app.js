@@ -560,7 +560,7 @@
       <p>We deliver across India through trusted courier partners.</p>
       <ul>
         <li>Every order is stock-verified by our team before packing.</li>
-        <li>Delivery costs Rs 150 and packaging Rs 50 per order. Delivery is free on orders of Rs 2500 or more (packaging is still charged).</li>
+        <li>Delivery costs Rs 150 and packaging Rs 50 per order. Delivery is free on orders of Rs 1500 or more (packaging is still charged).</li>
         <li>Orders are typically dispatched within 2–4 working days after you approve.</li>
         <li>Delivery usually takes 4–8 working days depending on your location.</li>
         <li>Tracking details are shared on WhatsApp once your order ships.</li>
@@ -602,7 +602,7 @@
         <li><strong>Prices:</strong> all prices are in Indian Rupees (₹). We may correct pricing or stock errors and will tell you before packing.</li>
         <li><strong>Payment:</strong> you can pay by UPI (scan the QR code or use your UPI app). Cash on Delivery is not available. If an item turns out to be unavailable, we refund any UPI payment for it in full.</li>
         <li><strong>Products:</strong> we currently sell general anime-inspired merchandise. Items are not official licensed products unless the product page says so. Photos are for illustration and small colour or finish differences can occur.</li>
-        <li><strong>Offers:</strong> delivery is free on orders of Rs 2500 or more. We may change or end offers at any time.</li>
+        <li><strong>Offers:</strong> delivery is free on orders of Rs 1500 or more. We may change or end offers at any time.</li>
         <li><strong>Shipping and returns:</strong> please read our Shipping Policy and Return Policy.</li>
         <li><strong>Reviews:</strong> by submitting a review or photo you allow us to display it on this site. We may remove content that is abusive, unrelated or unsafe.</li>
         <li><strong>Liability:</strong> to the extent allowed by law, our liability for any order is limited to the amount paid for that order.</li>
