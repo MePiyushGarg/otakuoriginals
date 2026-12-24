@@ -22,18 +22,35 @@ const ownTerms = (p) => { const t = norm(p.name + " " + (p.description || "")); 
 const bad = (text, ok) => { const t = norm(text); return ALWAYS.find((b) => has(t, b)) || FRANCHISE.find((f) => !ok.includes(f) && has(t, f)) || null; };
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
+/* Tries several free Gemini models; if one says "quota", it waits and moves to the next. */
+const MODELS = (process.env.GEMINI_MODEL ? [process.env.GEMINI_MODEL] : []).concat(["gemini-flash-latest", "gemini-flash-lite-latest", "gemini-2.5-flash", "gemini-2.5-flash-lite"]).filter((m, i, a) => a.indexOf(m) === i);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function gemini(prompt, grounded) {
-  const body = { contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0.7 } };
-  if (grounded) body.tools = [{ google_search: {} }];
-  const r = await fetch(URL_ + (URL_.includes("?") ? "&" : "?") + "key=" + encodeURIComponent(KEY), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(120000) });
-  const d = await r.json();
-  const c = d && d.candidates && d.candidates[0];
-  if (!c || !c.content) throw new Error("Gemini gave no answer (" + (d && d.error && d.error.message || r.status) + ")");
-  const text = c.content.parts.map((x) => x.text || "").join("");
-  const chunks = (c.groundingMetadata && c.groundingMetadata.groundingChunks) || [];
-  const sources = []; const seen = new Set();
-  chunks.forEach((g) => { const w = g.web; if (w && w.uri && !seen.has(w.uri)) { seen.add(w.uri); sources.push({ url: w.uri, title: String(w.title || "Source").slice(0, 90) }); } });
-  return { text, sources };
+  let lastErr = "";
+  for (const model of MODELS) {
+    const url = process.env.GEMINI_URL || ("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent");
+    for (const withSearch of grounded ? [true, false] : [false]) {          // if the search tool is not allowed on the free plan, still write a guide
+      const body = { contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0.7 } };
+      if (withSearch) body.tools = [{ google_search: {} }];
+      let d, status;
+      try { const r = await fetch(url + (url.includes("?") ? "&" : "?") + "key=" + encodeURIComponent(KEY), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(120000) }); status = r.status; d = await r.json(); }
+      catch (e) { lastErr = e.message; continue; }
+      const c = d && d.candidates && d.candidates[0];
+      if (c && c.content) {
+        const text = c.content.parts.map((x) => x.text || "").join("");
+        const chunks = (c.groundingMetadata && c.groundingMetadata.groundingChunks) || [];
+        const sources = []; const seen = new Set();
+        chunks.forEach((g) => { const w = g.web; if (w && w.uri && !seen.has(w.uri)) { seen.add(w.uri); sources.push({ url: w.uri, title: String(w.title || "Source").slice(0, 90) }); } });
+        console.log("  model used: " + model + (withSearch ? " (with Google Search)" : ""));
+        return { text, sources, searched: withSearch };
+      }
+      lastErr = (d && d.error && d.error.message || "status " + status).slice(0, 160);
+      console.log("  " + model + (withSearch ? " + search" : "") + ": " + lastErr);
+      if (/quota|rate|exhaust|429|unavailable|overload/i.test(lastErr + status)) await sleep(8000);
+      if (/API key|permission|not valid|invalid/i.test(lastErr) && !/quota/i.test(lastErr)) throw new Error("Your GEMINI_API_KEY is not accepted: " + lastErr);
+    }
+  }
+  throw new Error("Gemini gave no answer (" + lastErr + ")");
 }
 
 /* very small, safe markdown -> HTML: ## heading, - bullets, paragraphs, **bold**, [[product:ID]] */
@@ -89,7 +106,7 @@ function toHtml(md, byId) {
     for (let i = 0; i < 3; i++) {
       try {
         const g = await gemini(prompt + (feedback ? "\nYOUR PREVIOUS ANSWER WAS REJECTED BECAUSE: " + feedback + ". Write it again and fix exactly that." : ""), grounded);
-        if (needSources && g.sources.length < 1) throw new Error("no sources found for the news");
+        if (needSources && (!g.searched || g.sources.length < 1)) throw new Error("no sources found for the news");
         const clean = g.text.replace(/\*\*(TITLE|DESC|TAGS):?\*\*:?/gi, "$1:").replace(/^#+\s*(TITLE|DESC|TAGS):/gim, "$1:").replace(/```[a-z]*\n?/g, "");
         const m = clean.match(/TITLE:\s*(.+)\n+\s*DESC(?:RIPTION)?:\s*(.+)\n+\s*TAGS:\s*(.+)\n+\s*(?:-{3,}|\*{3,}|_{3,})?\s*\n([\s\S]+)/i);
         if (!m) throw new Error("answer was not in the exact format TITLE / DESC / TAGS / --- / article");
