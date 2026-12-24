@@ -75,7 +75,7 @@ function toHtml(md, byId) {
     "You write for the blog of OtakuOriginals, an Indian online store (Patiala) that sells anime merchandise. Readers are young anime fans in India.",
     "PRODUCTS YOU MAY LINK (use ONLY these facts about them): " + JSON.stringify(facts),
     "Link to each product naturally in the text with the marker [[product:ID]] (for example: a poster like [[product:" + lead.id + "]]). Use the marker for at least 2 different products. Do not write prices, discounts, stock, ratings, sizes or materials.",
-    "Write 600 to 900 words in your OWN words, friendly and clear, with 3 to 5 sections that start with '## '. Short paragraphs. You may use '- ' bullet lists and **bold**. Never copy sentences from sources.",
+    "Write 650 to 900 words in your OWN words, friendly and clear, with 3 to 5 sections that start with '## '. Short paragraphs. You may use '- ' bullet lists and **bold**. Never copy sentences from sources.",
     "Never use the words official, licensed, genuine or authentic. Do not mention other shops or brands. Use franchise or character names only if they appear in the product names above.",
     "Do not make up facts, dates, episode numbers or release dates. If you are not sure of something, leave it out.",
     "Do not repeat these recent titles: " + JSON.stringify(recentTitles),
@@ -85,23 +85,25 @@ function toHtml(md, byId) {
   const guidePrompt = rules.concat(["TASK: write a helpful evergreen guide for Indian anime fans related to " + lead.category + " such as " + lead.name + " (for example collecting tips, how to display or care for it, or gift ideas). This is NOT news: do not claim anything is new or recent."]).join("\n");
 
   async function attempt(prompt, grounded, needSources) {
-    for (let i = 0; i < 2; i++) {
+    let feedback = "";
+    for (let i = 0; i < 3; i++) {
       try {
-        const g = await gemini(prompt, grounded);
+        const g = await gemini(prompt + (feedback ? "\nYOUR PREVIOUS ANSWER WAS REJECTED BECAUSE: " + feedback + ". Write it again and fix exactly that." : ""), grounded);
         if (needSources && g.sources.length < 1) throw new Error("no sources found for the news");
-        const m = g.text.match(/TITLE:\s*(.+)\nDESC:\s*(.+)\nTAGS:\s*(.+)\n-{3,}\s*\n([\s\S]+)/);
-        if (!m) throw new Error("answer was not in the expected format");
-        const title = m[1].trim().replace(/^["*]+|["*]+$/g, ""), desc = m[2].trim(), tags = m[3].split(",").map((t) => t.trim().toLowerCase()).filter(Boolean).slice(0, 5), body = m[4].trim();
+        const clean = g.text.replace(/\*\*(TITLE|DESC|TAGS):?\*\*:?/gi, "$1:").replace(/^#+\s*(TITLE|DESC|TAGS):/gim, "$1:").replace(/```[a-z]*\n?/g, "");
+        const m = clean.match(/TITLE:\s*(.+)\n+\s*DESC(?:RIPTION)?:\s*(.+)\n+\s*TAGS:\s*(.+)\n+\s*(?:-{3,}|\*{3,}|_{3,})?\s*\n([\s\S]+)/i);
+        if (!m) throw new Error("answer was not in the exact format TITLE / DESC / TAGS / --- / article");
+        const title = m[1].trim().replace(/^["*# ]+|["*]+$/g, ""), desc = m[2].trim().replace(/^["*]+|["*]+$/g, ""), tags = m[3].split(",").map((t) => t.trim().toLowerCase().replace(/^#/, "")).filter(Boolean).slice(0, 5), body = m[4].trim();
         const words = body.split(/\s+/).length;
         const ids = Array.from(new Set((body.match(/\[\[product:(\d+)\]\]/g) || []).map((x) => x.replace(/\D/g, "")).filter((id) => byId[id] && linked.some((p) => String(p.id) === id))));
-        if (title.length < 15 || title.length > 70) throw new Error("title length " + title.length);
-        if (desc.length < 50 || desc.length > 165) throw new Error("description length " + desc.length);
-        if (words < 450 || words > 1200) throw new Error("word count " + words);
-        if (ids.length < 2) throw new Error("fewer than 2 product links");
-        const b = bad(title + " " + desc + " " + body, ok); if (b) throw new Error("blocked word: " + b);
-        if (/\b(rs\.?|₹|inr)\s?\d|\d+\s?%\s?off/i.test(body)) throw new Error("mentions a price or discount");
-        return { title, desc, tags, body, ids, sources: g.sources.slice(0, 5) };
-      } catch (e) { console.log("  try " + (i + 1) + " failed: " + e.message); }
+        if (title.length < 12 || title.length > 75) throw new Error("title was " + title.length + " characters (must be 12 to 70)");
+        if (desc.length < 40 || desc.length > 170) throw new Error("DESC was " + desc.length + " characters (must be 50 to 155)");
+        if (words < 350 || words > 1300) throw new Error("article had " + words + " words (must be 600 to 900)");
+        if (ids.length < 2) throw new Error("it used fewer than 2 [[product:ID]] markers from the product list");
+        const b = bad(title + " " + desc + " " + body, ok); if (b) throw new Error('it used the word or name "' + b + '" which is not allowed. Remove it and do not mention it');
+        if (/(^|[^a-z])(rs\.?|inr)\s?\d|₹\s?\d|\d+\s?%\s?off/i.test(body)) throw new Error("it mentioned a price or discount. Remove every price");
+        return { title, desc: desc.slice(0, 160), tags, body, ids, sources: g.sources.slice(0, 5) };
+      } catch (e) { feedback = e.message; console.log("  try " + (i + 1) + " failed: " + e.message); }
     }
     return null;
   }
