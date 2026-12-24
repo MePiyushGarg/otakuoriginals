@@ -133,9 +133,10 @@
     segments: ["Segments", "Customer groups made automatically."],
     reports: ["Reports", "Sales, funnel, cities and best sellers."],
     live: ["Live view", "What is happening on your store right now."],
+    blog: ["Blog posts", "Posts written by the AI blog writer."],
     seo: ["Google & SEO pages", "Is each product page live on Google, and how it ranks."]
   };
-  const SECTION = { overview: "vOverview", orders: "vOrders", abandoned: "vAband", drafts: "vDrafts", products: "vProducts", collections: "vCollections", inventory: "vInventory", customers: "vCustomers", segments: "vSegments", discounts: "vDiscounts", reviews: "vReviews", reports: "vReports", live: "vLive", seo: "vSeo" };
+  const SECTION = { overview: "vOverview", orders: "vOrders", abandoned: "vAband", drafts: "vDrafts", products: "vProducts", collections: "vCollections", inventory: "vInventory", customers: "vCustomers", segments: "vSegments", discounts: "vDiscounts", reviews: "vReviews", reports: "vReports", live: "vLive", seo: "vSeo", blog: "vBlog" };
   function go(v) {
     state.view = v; state.filter = "all"; $("#orderSearch").value = "";
     $$("#nav [data-view]").forEach((b) => b.classList.toggle("on", b.dataset.view === v));
@@ -890,6 +891,20 @@
       .map((k) => `<div class="kpi"><span>${k[0]}</span><b>${k[1]}</b><small>${k[2]}</small></div>`).join("");
     const l = state.orders.slice().sort((a, b) => (a.updated < b.updated ? 1 : -1)).slice(0, 25);
     $("#lvList").innerHTML = l.length ? l.map(row).join("") : emptyBox("No activity yet.");
+  };
+
+  /* blog posts (written by the AI blog writer on GitHub) */
+  RENDER_MORE.blog = async () => {
+    let posts = [];
+    try { const r = await fetch("/data/blog/posts.json", { cache: "no-store" }); if (r.ok) posts = (await r.json()).posts || []; } catch (e) { /* none yet */ }
+    if (state.view !== "blog") return;
+    posts = posts.slice().sort((a, b) => (a.date < b.date ? 1 : -1));
+    const live = posts.filter((p) => !p.hidden), week = Date.now() - 7 * 864e5;
+    $("#blKpis").innerHTML = [["Posts live", live.length, "on your blog"], ["Written this week", live.filter((p) => Date.parse(p.date) > week).length, "new posts"], ["Product links", live.reduce((a, p) => a + (p.productIds || []).length, 0), "links to your products"]].map((k) => `<div class="kpi"><span>${k[0]}</span><b>${k[1]}</b><small>${k[2]}</small></div>`).join("");
+    $("#blList").innerHTML = posts.length ? posts.map((p) => `<div class="irow" style="grid-template-columns:1fr"><div><div class="r-name">${esc(p.title)}</div>
+      <div class="tags"><span class="badge ${p.type === "news" ? "blue" : "gray"}">${p.type === "news" ? "News" : "Guide"}</span>${p.hidden ? '<span class="badge red">Hidden</span>' : '<span class="badge green">Live</span>'}</div>
+      <div class="r-sub">${esc(new Date(p.date).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }))} · links to ${(p.productIds || []).length} products${p.sources && p.sources.length ? " · " + p.sources.length + " sources" : ""}</div>
+      <div class="p-link"><code>/blog/${esc(p.slug)}/</code> <a class="btn sm" href="/blog/${esc(p.slug)}/" target="_blank" rel="noopener">Open</a></div></div></div>`).join("") : emptyBox("No posts yet. Add the GEMINI_API_KEY secret, then run Actions → Blog writer → Run workflow.");
   };
 
   /* Google & SEO */

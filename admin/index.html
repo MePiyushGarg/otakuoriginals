@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="admin.css?v=9">
+  <link rel="stylesheet" href="admin.css?v=10">
 </head>
 <body>
 
@@ -46,7 +46,7 @@
         <div class="grp" data-grp="products"><button class="gh" type="button"><svg viewBox="0 0 24 24"><path d="M21 8l-9-5-9 5v8l9 5 9-5zM3 8l9 5 9-5M12 13v8"/></svg><span>Products</span><svg class="chev" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button><div class="gb"><button class="sub" data-view="products"><span>All products</span><em id=nProducts>0</em></button><button class="sub" data-view="collections"><span>Collections</span></button><button class="sub" data-view="inventory"><span>Inventory</span></button></div></div>
         <div class="grp" data-grp="customers"><button class="gh" type="button"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span>Customers</span><svg class="chev" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button><div class="gb"><button class="sub" data-view="customers"><span>All customers</span></button><button class="sub" data-view="segments"><span>Segments</span></button></div></div>
         <button class="top1" data-view="discounts"><svg viewBox="0 0 24 24"><path d="M20 12l-8 8-9-9V3h8zM7.5 7.5h.01"/></svg><span>Discounts</span><em id="nDisc">0</em></button>
-        <div class="grp" data-grp="content"><button class="gh" type="button"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zM4 9h16M9 13h6"/></svg><span>Content</span><svg class="chev" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button><div class="gb"><button class="sub" data-view="reviews"><span>Customer reviews</span><em id=nReviews>0</em></button></div></div>
+        <div class="grp" data-grp="content"><button class="gh" type="button"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zM4 9h16M9 13h6"/></svg><span>Content</span><svg class="chev" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button><div class="gb"><button class="sub" data-view="blog"><span>Blog posts</span></button><button class="sub" data-view="reviews"><span>Customer reviews</span><em id=nReviews>0</em></button></div></div>
         <div class="grp" data-grp="analytics"><button class="gh" type="button"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg><span>Analytics</span><svg class="chev" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button><div class="gb"><button class="sub" data-view="reports"><span>Reports</span></button><button class="sub" data-view="live"><span>Live view</span></button></div></div>
         <div class="grp" data-grp="store"><button class="gh" type="button"><svg viewBox="0 0 24 24"><path d="M4 9l1-5h14l1 5M4 9v11h16V9M4 9c0 2 2 3 4 3s4-1 4-3c0 2 2 3 4 3s4-1 4-3M9 20v-6h6v6"/></svg><span>Online Store</span><svg class="chev" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button><div class="gb"><button class="sub" data-view="seo"><span>Google &amp; SEO pages</span></button></div></div>
       </nav>
@@ -175,6 +175,11 @@
         </section>
 
         <!-- Google & SEO -->
+        <section id="vBlog" hidden>
+          <p class="hint">An AI writer adds a new post 3 times a week (Mon, Wed, Fri, 10 AM). Each post links to your products and goes live by itself. To hide a post, open <b>data/blog/posts.json</b> on GitHub, add <code>"hidden": true</code> to it and run <b>Actions → Blog writer</b> again.</p>
+          <div class="kpis3" id="blKpis"></div>
+          <div id="blList"></div>
+        </section>
         <section id="vSeo" hidden>
           <div class="toolbar"><p class="muted">Is each product page live on Google, and where does it rank? Checked 3 times a day.</p><button class="btn primary" id="seoPublishBtn">🚀 Publish SEO pages now</button></div>
           <div class="kpis kpis3" id="seoKpis"></div>
@@ -413,6 +418,6 @@
   <script src="../settings.js"></script>
   <script src="../qr.js"></script>
   <script src="label.js?v=1"></script>
-  <script src="admin.js?v=11"></script>
+  <script src="admin.js?v=12"></script>
 </body>
 </html>
