@@ -60,4 +60,10 @@
     <image:image><image:loc>https://otakuoriginals.shop/images/products/itachi-uchiha-figure-itachi-uchiha-action-figure-india-naruto-shippude-106-2.jpg</image:loc><image:title>Itachi Uchiha Akatsuki Cloak Anime Action Figure – Naruto Shippuden Collectible Display Figurine</image:title></image:image>
     <image:image><image:loc>https://otakuoriginals.shop/images/products/itachi-uchiha-figure-itachi-uchiha-action-figure-india-naruto-shippude-106-3.jpg</image:loc><image:title>Itachi Uchiha Akatsuki Cloak Anime Action Figure – Naruto Shippuden Collectible Display Figurine</image:title></image:image>
   </url>
+  <url>
+    <loc>https://otakuoriginals.shop/blog/</loc>
+    <lastmod>2026-12-24</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+  </url>
 </urlset>
