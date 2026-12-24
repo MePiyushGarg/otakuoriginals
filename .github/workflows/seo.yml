@@ -27,6 +27,9 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       - name: Build pages, images and sitemap
         run: node tools/build-seo.js
+      - name: Keep the blog in the sitemap and home page
+        run: node tools/build-blog.js
+        continue-on-error: true
       - name: Check pages are live on Google, and push the ones that are not
         run: node tools/index-check.js
         continue-on-error: true

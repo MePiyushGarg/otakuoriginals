@@ -1,0 +1,36 @@
+name: Blog writer (Mon, Wed, Fri)
+on:
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Write a post even if one was written in the last 36 hours (type yes)"
+        required: false
+        default: ""
+  schedule:
+    - cron: "30 4 * * 1,3,5"   # 10:00 AM India time, Monday, Wednesday and Friday
+permissions:
+  contents: write
+concurrency:
+  group: seo-agent
+  cancel-in-progress: false
+jobs:
+  blog:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Write a new blog post with AI (skipped if no GEMINI_API_KEY secret)
+        run: node tools/blog-agent.js
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          FORCE: ${{ github.event.inputs.force == 'yes' && '1' || '' }}
+      - name: Build blog pages, home strip and sitemap
+        run: node tools/build-blog.js
+      - name: Save changes
+        run: |
+          git config user.name "OtakuOriginals blog writer"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet || (git commit -m "Blog: new post and pages" && git pull --rebase -q && git push)
